@@ -7,6 +7,7 @@ set(BOARD_MAIN_SRC "${BOARD_DIR}/main.c")
 
 add_library(keel_board OBJECT
     ${BOARD_DIR}/board_init.c
+    ${BOARD_DIR}/bsp_motor_stub.c
 )
 
 target_include_directories(keel_board

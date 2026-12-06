@@ -35,10 +35,20 @@
       "cacheVariables": {
         "KEEL_SANITIZER": "asan"
       }
+    },
+    {
+      "name": "cba03",
+      "displayName": "CBA03 N32H473CE Baremetal (rev 1_0)",
+      "inherits": "_base_arm_gcc",
+      "binaryDir": "${sourceDir}/build/cba03_1_0",
+      "cacheVariables": {
+        "BOARD": "cba03"
+      }
     }
   ],
   "buildPresets": [
     { "name": "host_sim", "configurePreset": "host_sim" },
-    { "name": "host_sim_asan", "configurePreset": "host_sim_asan" }
+    { "name": "host_sim_asan", "configurePreset": "host_sim_asan" },
+    { "name": "cba03", "configurePreset": "cba03" }
   ]
 }
