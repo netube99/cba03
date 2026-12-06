@@ -1,90 +1,85 @@
-# keel — MCU Software Development Framework
+# CBA03 FOC Firmware
 
-A restrained, vendor- and OS-decoupled C17 firmware architecture with 5-layer flat unidirectional layering (`app/` → `middleware/` → `drivers/` → `core/` + orthogonal `bsp/`, no global `hal/` layer — reusable drivers use self-contained `*_ops_t` dependency inversion) and dual-target, dual-OSAL verification:
+Lightweight, baremetal Field-Oriented Control (FOC) firmware for the **CBA03 (CBL89)** robotic joint actuator (`Nations N32H473CE`, Cortex-M4F @ 240 MHz), built from scratch on the [keel](https://github.com/netube99/keel) embedded C17 skeleton.
 
-- `host_sim`: Native host simulation target (baremetal OSAL, architecture decoupling gate)
-- `host_sim_freertos`: Native host simulation running **FreeRTOS-Kernel V11.3.3 LTS** (POSIX port)
-- `host_sim_asan`: Native host simulation with **AddressSanitizer + UndefinedBehaviorSanitizer**
-- `at_start_l021`: Artery **AT-START-L021 V1.0** (`AT32L021C8T7`, Cortex-M0+ @ 80 MHz, baremetal)
-- `at_start_l021_freertos`: Artery **AT-START-L021 V1.0** running **FreeRTOS-Kernel V11.3.3 LTS** (ARM_CM0 port, static allocation only)
-- `at_start_l021_rtt`: Artery **AT-START-L021 V1.0** with dual diagnostic output (`KEEL_DIAG_BACKEND=both`: UART + SEGGER RTT)
+## Highlights
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layering invariants, 4-stage boot sequence, and evolution rules, and [docs/CODING_STYLE.md](docs/CODING_STYLE.md) for the BARR-C:2018 coding standard and static check gates.
+- **Minimal & Deterministic**: Baremetal 40 kHz current loop (`ATIM1_UP_IRQHandler`) + 4 kHz cascaded velocity/position loop, zero dynamic heap (`keel_newlib_noheap`), ~25.7 KB Flash / ~10.8 KB RAM.
+- **OpenBootloader-Compatible**: Linked at `0x08008000` (`SCB->VTOR = 0x08008000`), preserving the factory 32 KB CAN OpenBootloader (`0x08000000–0x08007FFF`), 16 KB config area, and 16 B SRAM handshake region.
+- **Hardware-Agnostic Core & TDD**: All FOC math (`foc_math`), control loops (`foc_ctrl`), magnetic encoder logic (`kth7823`), and CAN protocol (`can_proto`) live in Zone A (`drivers/` & `middleware/`) with zero vendor SDK headers and full host unit tests + dynamic motor plant simulation under `host_sim` and `host_sim_asan` (ASan + UBSan).
+- **Verified Hardware Bring-up**:
+  - 24 MHz HSE → 240 MHz PLL (Flash 5 wait states + ICACHE + Prefetch)
+  - 40 kHz center-aligned complementary PWM (`ATIM1`, 83.3 ns deadtime, peak `CNT=ARR` ADC trigger priming)
+  - Low-side 3-shunt current sensing (`PGA1/2/3` diff gain 12 → `ADC1/2/3` injected, physical `ADC3=U / ADC2=V / ADC1=W` mapping + KCL high-duty reconstruction)
+  - `KTH7823` 16-bit magnetic encoder over `SPI1 + DMA2` (7.5 MHz, Mode 3)
+  - `FDCAN2` Classic CAN 1 Mbit/s (`PB6`/`PB7`, 80% sample point, Bus-Off auto-recovery)
+  - Automatic low-voltage alignment (`ALIGN`) detecting pole pairs, encoder direction, and electrical zero offset
 
-## Prerequisites
+## Repository Layout
 
-- `cmake` (>= 3.21), `ninja`, `python3`
-- Host compiler (`gcc` / `clang`) for `host_sim` / `host_sim_freertos`
-- `arm-none-eabi-gcc` for `at_start_l021` / `at_start_l021_freertos`
-- `clang-format` & `clang-tidy` for static checks (`tools/check.py`)
-- `pyocd` with `third_party/packs/ArteryTek.AT32L021_DFP.2.0.9.pack` for CMSIS-DAP flashing
-
-## Clone with Submodules
-
-Third-party dependencies (`third_party/at32l021_sdk`, `third_party/freertos_kernel`, and `third_party/segger_rtt`) are managed as read-only Git submodules:
-
-```bash
-# Full clone (needed only if compiling the AT-START-L021 demo)
-git clone --recursive <repo-url>
-
-# Starting a new board project without downloading the L021 SDK:
-git clone <repo-url>
-# (Optional, for FreeRTOS / SEGGER RTT projects)
-git submodule update --init third_party/freertos_kernel third_party/segger_rtt
+```text
+app/                Application loop: 40 kHz FOC callback + CAN command/telemetry
+bsp/
+  bsp.h             Hardware-free board & motor contract
+  mcu/n32h473/      N32H473 clock (240 MHz), SysTick, USART3, OSAL port
+  boards/cba03/     CBA03 BSP (FDCAN2, SPI1+DMA2, PGA/ADC+DMA1, ATIM1, HardFault)
+  boards/host_sim/  Host simulation stubs
+core/               keel C17 primitives (types, err, assert, log, ringbuf, osal)
+drivers/            Passive drivers (kth7823 magnetic encoder, led)
+middleware/         foc_math, foc_ctrl, can_proto, kv
+tests/              Host unit tests & closed-loop dynamic motor simulation
+third_party/        Read-only official N32H47x_48x SDK v1.0.0 & CMSIS DFP pack
+tools/              keel check.py (format, arch-boundary, clang-tidy, CI matrix)
 ```
 
-## Build & Run
+Hardware reverse-engineering reference: [CBA03_硬件倒推参考手册.md](./CBA03_硬件倒推参考手册.md).
 
-### 1. Host Simulation (`host_sim` & `host_sim_freertos`)
+## Build, Test & Flash
+
+### Prerequisites
+
+- `arm-none-eabi-gcc`, `cmake` (>= 3.21), `ninja`, `python3`, `clang-format`, `clang-tidy`
+- `pyocd` (for CMSIS-DAP SWD flashing at 250 kHz)
+
+### Run All Checks & Host Unit Tests
+
 ```bash
-# Baremetal host simulation + unit tests
-cmake --preset host_sim
-cmake --build --preset host_sim
-./build/host_sim_1_0/host_sim_rev1_0 --cycles=3
-ctest --test-dir build/host_sim_1_0 --output-on-failure
-
-# FreeRTOS LTS multi-task host simulation + concurrency unit tests
-cmake --preset host_sim_freertos
-cmake --build --preset host_sim_freertos
-./build/host_sim_freertos_1_0/host_sim_rev1_0 --cycles=3
-ctest --test-dir build/host_sim_freertos_1_0 --output-on-failure
-```
-
-### 2. AT-START-L021 V1.0 (`at_start_l021` & `at_start_l021_freertos`)
-```bash
-# Baremetal firmware
-cmake --preset at_start_l021
-cmake --build --preset at_start_l021
-
-# FreeRTOS LTS firmware (zero dynamic heap, static allocation only)
-cmake --preset at_start_l021_freertos
-cmake --build --preset at_start_l021_freertos
-```
-Outputs are generated under `build/<preset>_1_0/` as `at_start_l021_rev1_0_<git_hash>.{elf,bin,hex,map}`.
-
-You can also override `BOARD`, `BOARD_REV`, `KEEL_OSAL_BACKEND`, and `KEEL_DIAG_BACKEND` (`uart`, `rtt`, or `both`) directly:
-```bash
-cmake -B build/custom -G Ninja -DBOARD=at_start_l021 -DBOARD_REV=1_0 \
-      -DKEEL_OSAL_BACKEND=freertos -DKEEL_DIAG_BACKEND=rtt \
-      -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-gcc.cmake -DCMAKE_BUILD_TYPE=MinSizeRel
-cmake --build build/custom
-```
-
-### 3. Flash (`AT-START-L021 V1.0`)
-```bash
-cmake --build --preset at_start_l021 --target flash
-# Or specify probe UID when multiple CMSIS-DAP probes are attached:
-# cmake -B build/at_start_l021_1_0 -DPYOCD_PROBE_UID=<uid>
-```
-
-### 4. Coding Standard & Full CI Gates (BARR-C:2018)
-```bash
-# Format check + layered DAG boundary check + clang-tidy (all targets)
+# Format check + layered DAG boundary + clang-tidy (host_sim & cba03)
 python3 tools/check.py all
 
-# Full local CI gate (format, lint, -Werror builds for all presets, ctest)
+# Full CI matrix (-DENABLE_WERROR=ON): host_sim, host_sim_asan, cba03
 python3 tools/check.py ci
 ```
 
-### 5. Starting a Clean Product Project
-Reference `bsp/boards/at_start_l021/` and `bsp/mcu/at32l021/` during initial BSP/MCU bring-up, then remove the demo targets following the cleanup checklist in [AGENTS.md](AGENTS.md).
+### Build & Flash CBA03
+
+```bash
+cmake --preset cba03
+cmake --build --preset cba03
+
+# Flash via CMSIS-DAP @ 250 kHz (sector erase at 0x08008000, preserves OpenBootloader)
+cmake --build --preset cba03 --target flash
+```
+
+## CAN Protocol (Classic CAN, 1 Mbit/s, Standard 11-bit ID)
+
+### Host → CBA03 Command (`0x100`, 8 bytes)
+
+| Byte | Type | Field | Description |
+| :--- | :--- | :--- | :--- |
+| `0` | `uint8` | `opcode` | `0=IDLE`, `1=CLEAR_FAULT`, `2=ALIGN`, `3=OPENLOOP`, `4=CURRENT`, `5=VELOCITY`, `6=POSITION` |
+| `1` | `uint8` | `flags` | Reserved (`0`) |
+| `2..5` | `float32` (LE) | `param0` | Target `Iq` [A] / `vel` [rad/s] / `pos` [rad] / openloop `Vq` [V] |
+| `6..7` | `int16` (LE) | `param1` | Secondary parameter in milli-units (e.g. openloop `Vd` [mV]) |
+
+### CBA03 → Host Telemetry
+
+- **`0x200` (`TLM0`, 50 Hz)**: `mode (u8)`, `fault_mask (u8)`, `vbus_mv (u16)`, `iq_ma (i16)`, `vel_0p01_rad_s (i16)`
+- **`0x201` (`TLM1`, 50 Hz)**: `mech_pos_rad (f32)`, `enc_raw (u16)`, `id_ma (i16)`
+- **`0x202` (`DIAG`, 10 Hz)**: `ia_ma (i16)`, `ib_ma (i16)`, `ic_ma (i16)`, `isr_cnt_shr8 (u16)`
+
+Fault bitmask: `0x01` overvoltage (`> 60 V`), `0x02` undervoltage (`< 10 V`), `0x04` overcurrent (`> 15 A`), `0x08` not calibrated (run `ALIGN` before closed-loop modes).
+
+## License
+
+See [LICENSE](./LICENSE). Vendor SDK files under `third_party/` retain their respective licenses.
