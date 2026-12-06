@@ -86,6 +86,7 @@ endif()
 
 add_library(keel_drivers STATIC
     drivers/led.c
+    drivers/kth7823.c
 )
 target_link_libraries(keel_drivers
     PUBLIC
@@ -97,11 +98,15 @@ target_link_libraries(keel_drivers
 
 add_library(keel_middleware STATIC
     middleware/kv.c
+    middleware/foc_math.c
+    middleware/foc_ctrl.c
+    middleware/can_proto.c
 )
 target_link_libraries(keel_middleware
     PUBLIC
         keel_drivers
         keel_core
+        m
     PRIVATE
         keel_arch_flags
         project_warnings

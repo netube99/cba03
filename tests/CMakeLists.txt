@@ -31,7 +31,24 @@ target_link_libraries(keel_app_contract_tests
         keel_core
 )
 
+add_executable(keel_foc_tests
+    test_foc.c
+)
+
+target_link_libraries(keel_foc_tests
+    PRIVATE
+        project_warnings
+        keel_arch_flags
+        keel_mcu
+        ${BOARD_RTOS_LIBS}
+        keel_middleware
+        keel_drivers
+        keel_core
+        m
+)
+
 add_test(NAME unit_tests COMMAND keel_unit_tests)
+add_test(NAME foc_tests COMMAND keel_foc_tests)
 add_test(NAME app_contract_tests COMMAND keel_app_contract_tests)
 add_test(NAME host_sim_valid_cycles
     COMMAND $<TARGET_FILE:firmware> --cycles=1
