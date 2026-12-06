@@ -82,6 +82,9 @@ function(keel_board_configure_executable TARGET_NAME)
                         --pack "${N32H47X_PACK}"
                         -t n32h473ce
                         -f 250k
+                        -M halt
+                        -O reset_type=sw_sysresetreq
+                        -e sector
                         "$<TARGET_FILE:${TARGET_NAME}>"
                 DEPENDS ${TARGET_NAME}
                 USES_TERMINAL

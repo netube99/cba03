@@ -33,8 +33,8 @@ static void init_spi1_encoder(void)
 {
     RCC_EnableAPB2PeriphClk(RCC_APB2_PERIPH_AFIO | RCC_APB2_PERIPH_SPI1,
                             ENABLE);
-    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB |
-                                RCC_AHB_PERIPHEN_DMA2,
+    RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_DMA2, ENABLE);
+    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB,
                             ENABLE);
 
     /* Free PA15, PB3, PB4 from JTAG while preserving SWD (PA13/PA14). */
@@ -207,9 +207,9 @@ static void calibrate_adc(ADC_Module *adc, bool do_single, bool do_diff)
 
 static void init_adc_and_vbus_dma(void)
 {
+    RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_DMA1, ENABLE);
     RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_ADC1 | RCC_AHB_PERIPHEN_ADC2 |
-                                RCC_AHB_PERIPHEN_ADC3 | RCC_AHB_PERIPHEN_DMA1 |
-                                RCC_AHB_PERIPHEN_GPIOE,
+                                RCC_AHB_PERIPHEN_ADC3 | RCC_AHB_PERIPHEN_GPIOE,
                             ENABLE);
 
     /* ADC clock = AHB (240 MHz) / 8 = 30 MHz; 1M calibration clock = HSE (24 MHz) / 24. */

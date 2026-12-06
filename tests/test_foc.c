@@ -247,11 +247,15 @@ static void test_foc_closed_loop_plant_sim(void)
     foc_ctrl_t ctrl = {0};
     TEST_ASSERT(foc_ctrl_init(&ctrl, &params) == KEEL_OK);
 
-    /* 1. Test automatic alignment + direction detection with reversed encoder. */
+    /* 1. Test automatic alignment + direction + pole_pairs detection. */
+    ctrl.params.pole_pairs =
+        10u; /* Wrong initial value; align must recover 14 */
     TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_ALIGN, 0.0f, 0.0f) ==
                 KEEL_OK);
     float mech_pos = true_zero_offset;
-    for (uint32_t k = 0u; k < 40000u; k++)
+    float prev_te = 0.0f;
+    float unwrapped_te = 0.0f;
+    for (uint32_t k = 0u; k < 70000u; k++)
     {
         /* Simulate rotor following applied electrical angle vector. */
         float v_alpha =
@@ -261,8 +265,10 @@ static void test_foc_closed_loop_plant_sim(void)
         if ((v_alpha * v_alpha + v_beta * v_beta) > 1e-4f)
         {
             float target_e = atan2f(v_beta, v_alpha);
-            mech_pos =
-                true_zero_offset + ((float)true_enc_dir * (target_e / 14.0f));
+            unwrapped_te += foc_wrap_pi(target_e - prev_te);
+            prev_te = target_e;
+            mech_pos = true_zero_offset +
+                       ((float)true_enc_dir * (unwrapped_te / 14.0f));
         }
         foc_meas_t m = {
             .ia_raw = 0.0f,
@@ -281,6 +287,7 @@ static void test_foc_closed_loop_plant_sim(void)
         }
     }
     TEST_ASSERT(ctrl.calibrated);
+    TEST_ASSERT(ctrl.params.pole_pairs == 14u);
     TEST_ASSERT(ctrl.params.enc_dir == true_enc_dir);
     TEST_NEAR(ctrl.params.zero_offset_rad, true_zero_offset, 0.01f);
 
@@ -331,9 +338,10 @@ static void test_foc_closed_loop_plant_sim(void)
         foc_park(v_alpha, v_beta, s, c, &vd, &vq);
 
         /* Forward Euler electrical + mechanical dynamics. */
+        float dir_f = (float)true_enc_dir;
         id_sim += ((vd - (rs * id_sim)) / ls) * dt;
-        iq_sim += ((vq - (rs * iq_sim) - (ke * omega)) / ls) * dt;
-        float torque = (kt * iq_sim) - (b_visc * omega);
+        iq_sim += ((vq - (rs * iq_sim) - (dir_f * ke * omega)) / ls) * dt;
+        float torque = (dir_f * kt * iq_sim) - (b_visc * omega);
         omega += (torque / j_rotor) * dt;
         mech_pos += omega * dt;
     }
@@ -380,9 +388,10 @@ static void test_foc_closed_loop_plant_sim(void)
         float vq = 0.0f;
         foc_park(v_alpha, v_beta, s, c, &vd, &vq);
 
+        float dir_f = (float)true_enc_dir;
         id_sim += ((vd - (rs * id_sim)) / ls) * dt;
-        iq_sim += ((vq - (rs * iq_sim) - (ke * omega)) / ls) * dt;
-        float torque = (kt * iq_sim) - (b_visc * omega);
+        iq_sim += ((vq - (rs * iq_sim) - (dir_f * ke * omega)) / ls) * dt;
+        float torque = (dir_f * kt * iq_sim) - (b_visc * omega);
         omega += (torque / j_rotor) * dt;
         mech_pos += omega * dt;
     }

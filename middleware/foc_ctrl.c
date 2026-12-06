@@ -6,9 +6,11 @@
 
 /* Alignment state machine durations in 40 kHz ticks. */
 #define FOC_ALIGN_HOLD1_TICKS 12000u /* 300 ms: lock rotor to theta_e = 0 */
-#define FOC_ALIGN_SWEEP_TICKS 8000u  /* 200 ms: sweep theta_e 0 -> +pi/2 */
-#define FOC_ALIGN_RETURN_TICKS 8000u /* 200 ms: sweep back +pi/2 -> 0 */
-#define FOC_ALIGN_HOLD2_TICKS 8000u  /* 200 ms: settle at 0 and latch offset */
+#define FOC_ALIGN_SWEEP_TICKS 16000u /* 400 ms: sweep theta_e 0 -> +2*pi */
+#define FOC_ALIGN_HOLDM_TICKS \
+    8000u /* 200 ms: settle at +2*pi, measure p & dir */
+#define FOC_ALIGN_RETURN_TICKS 16000u /* 400 ms: sweep back +2*pi -> 0 */
+#define FOC_ALIGN_HOLD2_TICKS 12000u  /* 300 ms: settle at 0 and latch offset */
 
 void foc_params_default_cba03(foc_params_t *params)
 {
@@ -42,7 +44,7 @@ void foc_params_default_cba03(foc_params_t *params)
     params->max_duty = 0.90f;
     params->max_sample_duty = 0.85f;
     params->vel_limit_rad_s = 15.0f;
-    params->align_voltage_v = 0.6f;
+    params->align_voltage_v = 1.0f;
 
     params->dt_fast_s = 1.0f / 40000.0f;
     params->outer_div = 10u; /* 4 kHz outer loop */
@@ -260,8 +262,9 @@ static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas,
 {
     const uint32_t t1 = FOC_ALIGN_HOLD1_TICKS;
     const uint32_t t2 = t1 + FOC_ALIGN_SWEEP_TICKS;
-    const uint32_t t3 = t2 + FOC_ALIGN_RETURN_TICKS;
-    const uint32_t t4 = t3 + FOC_ALIGN_HOLD2_TICKS;
+    const uint32_t t3 = t2 + FOC_ALIGN_HOLDM_TICKS;
+    const uint32_t t4 = t3 + FOC_ALIGN_RETURN_TICKS;
+    const uint32_t t5 = t4 + FOC_ALIGN_HOLD2_TICKS;
 
     *out_vd = ctrl->params.align_voltage_v;
     *out_vq = 0.0f;
@@ -271,28 +274,40 @@ static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas,
         *out_theta = 0.0f;
         if (ctrl->align_ticks == (t1 - 1u))
         {
-            ctrl->align_mech_start = meas->single_turn_rad;
+            ctrl->align_mech_start = meas->mech_pos_rad;
         }
     }
     else if (ctrl->align_ticks < t2)
     {
         float frac =
             (float)(ctrl->align_ticks - t1) / (float)FOC_ALIGN_SWEEP_TICKS;
-        *out_theta = frac * FOC_HALF_PI;
-        if (ctrl->align_ticks == (t2 - 1u))
-        {
-            float delta =
-                foc_wrap_pi(meas->single_turn_rad - ctrl->align_mech_start);
-            ctrl->params.enc_dir = (delta >= 0.0f) ? 1 : -1;
-        }
+        *out_theta = frac * FOC_TWO_PI;
     }
     else if (ctrl->align_ticks < t3)
     {
-        float frac =
-            (float)(ctrl->align_ticks - t2) / (float)FOC_ALIGN_RETURN_TICKS;
-        *out_theta = (1.0f - frac) * FOC_HALF_PI;
+        *out_theta = FOC_TWO_PI;
+        if (ctrl->align_ticks == (t3 - 1u))
+        {
+            float delta = meas->mech_pos_rad - ctrl->align_mech_start;
+            ctrl->params.enc_dir = (delta >= 0.0f) ? 1 : -1;
+            float abs_delta = fabsf(delta);
+            if (abs_delta > 0.10f)
+            {
+                float p_est = (FOC_TWO_PI / abs_delta) + 0.5f;
+                if ((p_est >= 4.0f) && (p_est <= 32.0f))
+                {
+                    ctrl->params.pole_pairs = (uint8_t)p_est;
+                }
+            }
+        }
     }
     else if (ctrl->align_ticks < t4)
+    {
+        float frac =
+            (float)(ctrl->align_ticks - t3) / (float)FOC_ALIGN_RETURN_TICKS;
+        *out_theta = (1.0f - frac) * FOC_TWO_PI;
+    }
+    else if (ctrl->align_ticks < t5)
     {
         *out_theta = 0.0f;
     }
@@ -392,15 +407,17 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
                                            -ctrl->params.vel_limit_rad_s,
                                            ctrl->params.vel_limit_rad_s);
                 ctrl->iq_ref =
-                    foc_pi_step(&ctrl->pi_vel,
-                                ctrl->vel_ref - meas->mech_vel_rad_s, dt_outer);
+                    sign * foc_pi_step(&ctrl->pi_vel,
+                                       ctrl->vel_ref - meas->mech_vel_rad_s,
+                                       dt_outer);
             }
             else if (ctrl->mode == FOC_MODE_VELOCITY)
             {
                 ctrl->vel_ref = ctrl->target_vel;
                 ctrl->iq_ref =
-                    foc_pi_step(&ctrl->pi_vel,
-                                ctrl->vel_ref - meas->mech_vel_rad_s, dt_outer);
+                    sign * foc_pi_step(&ctrl->pi_vel,
+                                       ctrl->vel_ref - meas->mech_vel_rad_s,
+                                       dt_outer);
             }
             else
             {
