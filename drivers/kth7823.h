@@ -72,6 +72,21 @@ CORE_NODISCARD keel_err_t drv_kth7823_poll(drv_kth7823_t *enc, float dt_s);
 float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs,
                              int8_t dir, float zero_offset_rad);
 
+/**
+ * @brief Compute normalized Vernier phase delta = frac(s - f) in [0, 1).
+ */
+float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec,
+                                bool sec_reversed);
+
+/**
+ * @brief Solve unambiguous rotor turn count in [-4, +4] from 30:27 Vernier encoders.
+ */
+CORE_NODISCARD keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri,
+                                                    uint16_t raw_sec,
+                                                    bool sec_reversed,
+                                                    float zero_delta,
+                                                    int32_t *out_turns);
+
 #ifdef __cplusplus
 }
 #endif

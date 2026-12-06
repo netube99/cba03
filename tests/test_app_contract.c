@@ -135,6 +135,15 @@ uint32_t bsp_motor_isr_count(void)
     return 0u;
 }
 
+keel_err_t bsp_motor_read_sec_encoder(uint16_t *out_raw)
+{
+    if (out_raw != NULL)
+    {
+        *out_raw = 12345u;
+    }
+    return KEEL_OK;
+}
+
 const char *bsp_clock_desc(void)
 {
     return "fake clock";

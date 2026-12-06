@@ -34,8 +34,8 @@ void foc_params_default_cba03(foc_params_t *params)
     params->ki_vel = 0.40f;
     params->kp_pos = 8.0f;
 
-    /* Safe <= 10% bring-up limits. */
-    params->i_limit_a = 2.0f;
+    /* Safe limits (up to 4 A, ~220 RPM output / 2000 RPM rotor). */
+    params->i_limit_a = 4.0f;
     params->i_fault_a = 15.0f;
     params->v_bus_min = 10.0f;
     params->v_bus_max = 60.0f;
@@ -43,7 +43,7 @@ void foc_params_default_cba03(foc_params_t *params)
     params->min_duty = 0.05f;
     params->max_duty = 0.90f;
     params->max_sample_duty = 0.85f;
-    params->vel_limit_rad_s = 15.0f;
+    params->vel_limit_rad_s = 210.0f;
     params->align_voltage_v = 1.0f;
 
     params->dt_fast_s = 1.0f / 40000.0f;

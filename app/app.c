@@ -113,6 +113,25 @@ static void send_encoder_estimates(void)
     }
 }
 
+static void send_encoder_count(void)
+{
+    uint16_t raw_sec = 0u;
+    keel_err_t sec_err = bsp_motor_read_sec_encoder(&raw_sec);
+    uint32_t irq_state = osal_irq_save();
+    uint16_t raw_pri = g_encoder.raw;
+    osal_irq_restore(irq_state);
+
+    cansimple_enc_count_t cnt = {
+        .shadow_count = (int32_t)raw_pri,
+        .count_in_cpr = (sec_err == KEEL_OK) ? (int32_t)raw_sec : -1,
+    };
+    uint8_t buf[CANSIMPLE_FRAME_LEN] = {0};
+    if (cansimple_encode_enc_count(&cnt, buf) == KEEL_OK)
+    {
+        send_canfd(CANSIMPLE_CMD_GET_ENCODER_COUNT, buf);
+    }
+}
+
 static void send_iq(void)
 {
     cansimple_iq_t iq = {0};
@@ -209,6 +228,11 @@ static void handle_can_rx(void)
             send_encoder_estimates();
             continue;
         }
+        if (rx.cmd_id == CANSIMPLE_CMD_GET_ENCODER_COUNT)
+        {
+            send_encoder_count();
+            continue;
+        }
         if (rx.cmd_id == CANSIMPLE_CMD_GET_IQ)
         {
             send_iq();
@@ -300,7 +324,7 @@ static void handle_can_rx(void)
 
         case CANSIMPLE_CMD_SET_LIMITS:
             g_foc.params.vel_limit_rad_s =
-                foc_clampf(rx.f32_a * FOC_TWO_PI, 1.0f, 40.0f);
+                foc_clampf(rx.f32_a * FOC_TWO_PI, 1.0f, 220.0f);
             g_foc.params.i_limit_a = foc_clampf(rx.f32_b, 0.5f, 6.0f);
             g_foc.pi_vel.out_min = -g_foc.params.i_limit_a;
             g_foc.pi_vel.out_max = g_foc.params.i_limit_a;
@@ -366,6 +390,7 @@ int app_run(uint32_t max_cycles)
         {
             send_heartbeat();
             send_bus_vi();
+            send_encoder_count();
         }
 
         if ((hb_led != NULL) && ((cycle % 50u) == 0u))

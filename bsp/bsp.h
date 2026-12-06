@@ -123,6 +123,7 @@ void bsp_can_poll_recovery(void);
 CORE_NODISCARD keel_err_t bsp_motor_start(bsp_foc_isr_cb_t cb);
 void bsp_motor_stop(void);
 uint32_t bsp_motor_isr_count(void);
+CORE_NODISCARD keel_err_t bsp_motor_read_sec_encoder(uint16_t *out_raw);
 
 #ifdef __cplusplus
 }

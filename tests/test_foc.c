@@ -184,6 +184,30 @@ static void test_kth7823_driver(void)
     TEST_NEAR(e_pos, FOC_PI, 1e-2f);
     float e_neg = drv_kth7823_elec_angle(&enc, 14u, -1, 0.0f);
     TEST_NEAR(e_neg, FOC_PI, 1e-2f);
+
+    /* 30:27 Vernier dual-encoder turn recovery across [-4, +4] rotor turns. */
+    const float pri0 = 0.25f;
+    const float sec0_rev = 0.60f; /* s = 1 - raw_sec/65536 */
+    uint16_t r_pri0 = (uint16_t)(pri0 * DRV_KTH7823_CPR);
+    uint16_t r_sec0 = (uint16_t)((1.0f - sec0_rev) * DRV_KTH7823_CPR);
+    float zero_d = drv_kth7823_vernier_delta(r_pri0, r_sec0, true);
+
+    for (int32_t turn = -4; turn <= 4; turn++)
+    {
+        float f = pri0 + 0.13f;
+        float s_rev = sec0_rev + (((float)turn + 0.13f) * (30.0f / 27.0f));
+        s_rev -= (float)(int32_t)floorf(s_rev);
+        uint16_t r_p = (uint16_t)(f * DRV_KTH7823_CPR);
+        uint16_t r_s = (uint16_t)((1.0f - s_rev) * DRV_KTH7823_CPR);
+        int32_t solved = 99;
+        TEST_ASSERT(drv_kth7823_vernier_turns(r_p, r_s, true, zero_d,
+                                              &solved) == KEEL_OK);
+        TEST_ASSERT(solved == turn);
+    }
+
+    int32_t bad = 0;
+    TEST_ASSERT(drv_kth7823_vernier_turns(1000u, 0xFFFFu, true, zero_d, &bad) ==
+                KEEL_ERR_IO);
 }
 
 static void test_foc_pi_and_faults(void)

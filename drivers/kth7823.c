@@ -126,3 +126,58 @@ float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs,
 
     return wrapped;
 }
+
+static float wrap_unit(float x)
+{
+    int32_t whole = (int32_t)x;
+    float frac = x - (float)whole;
+    if (frac < 0.0f)
+    {
+        frac += 1.0f;
+    }
+    if (frac >= 1.0f)
+    {
+        frac -= 1.0f;
+    }
+    return frac;
+}
+
+float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec,
+                                bool sec_reversed)
+{
+    float f = (float)raw_pri / DRV_KTH7823_CPR;
+    float s_cnt =
+        sec_reversed ? (DRV_KTH7823_CPR - (float)raw_sec) : (float)raw_sec;
+    float s = wrap_unit(s_cnt / DRV_KTH7823_CPR);
+    return wrap_unit(s - f);
+}
+
+keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri, uint16_t raw_sec,
+                                     bool sec_reversed, float zero_delta,
+                                     int32_t *out_turns)
+{
+    if (out_turns == NULL)
+    {
+        return KEEL_ERR_INVALID_ARG;
+    }
+
+    if ((raw_sec == 0x0000u) || (raw_sec == 0xFFFFu))
+    {
+        return KEEL_ERR_IO;
+    }
+
+    /* 30:27 gear ratio: Vernier phase delta advances by 3/27 = 1/9 per rotor turn. */
+    float delta = drv_kth7823_vernier_delta(raw_pri, raw_sec, sec_reversed);
+    float rel = wrap_unit(delta - zero_delta);
+    if (rel >= 0.5f)
+    {
+        rel -= 1.0f;
+    }
+
+    /* Nearest integer turn in [-4, +4]. */
+    float turns_f = rel * 9.0f;
+    int32_t turns = (turns_f >= 0.0f) ? (int32_t)(turns_f + 0.5f)
+                                      : (int32_t)(turns_f - 0.5f);
+    *out_turns = turns;
+    return KEEL_OK;
+}

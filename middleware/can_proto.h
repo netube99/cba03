@@ -24,6 +24,7 @@ extern "C"
 #define CANSIMPLE_CMD_ESTOP 0x02u
 #define CANSIMPLE_CMD_SET_AXIS_STATE 0x07u
 #define CANSIMPLE_CMD_GET_ENCODER_ESTIMATES 0x09u
+#define CANSIMPLE_CMD_GET_ENCODER_COUNT 0x0Au
 #define CANSIMPLE_CMD_SET_CONTROLLER_MODE 0x0Bu
 #define CANSIMPLE_CMD_SET_INPUT_POS 0x0Cu
 #define CANSIMPLE_CMD_SET_INPUT_VEL 0x0Du
@@ -74,6 +75,12 @@ typedef struct
 
 typedef struct
 {
+    int32_t shadow_count;
+    int32_t count_in_cpr;
+} cansimple_enc_count_t;
+
+typedef struct
+{
     float iq_setpoint_a;
     float iq_measured_a;
 } cansimple_iq_t;
@@ -110,6 +117,12 @@ CORE_NODISCARD keel_err_t cansimple_encode_heartbeat(
  */
 CORE_NODISCARD keel_err_t cansimple_encode_encoder(
     const cansimple_encoder_t *enc, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+
+/**
+ * @brief Encode Get_Encoder_Count (0x0A) payload (primary & secondary raw counts).
+ */
+CORE_NODISCARD keel_err_t cansimple_encode_enc_count(
+    const cansimple_enc_count_t *cnt, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Iq (0x14) payload.

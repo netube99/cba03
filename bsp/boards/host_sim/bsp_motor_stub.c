@@ -35,3 +35,13 @@ uint32_t bsp_motor_isr_count(void)
 {
     return g_isr_cnt;
 }
+
+keel_err_t bsp_motor_read_sec_encoder(uint16_t *out_raw)
+{
+    if (out_raw == NULL)
+    {
+        return KEEL_ERR_INVALID_ARG;
+    }
+    *out_raw = 12345u;
+    return KEEL_OK;
+}

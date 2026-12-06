@@ -131,6 +131,7 @@ keel_err_t cansimple_decode_rx(uint8_t expected_node_id, uint32_t arb_id,
         return KEEL_OK;
 
     case CANSIMPLE_CMD_GET_ENCODER_ESTIMATES:
+    case CANSIMPLE_CMD_GET_ENCODER_COUNT:
     case CANSIMPLE_CMD_GET_IQ:
     case CANSIMPLE_CMD_GET_BUS_VOLT_CURR:
     case CANSIMPLE_CMD_GET_TORQUES:
@@ -168,6 +169,19 @@ keel_err_t cansimple_encode_encoder(const cansimple_encoder_t *enc,
 
     pack_f32_le(&out_data[0], enc->pos_turns);
     pack_f32_le(&out_data[4], enc->vel_turns_s);
+    return KEEL_OK;
+}
+
+keel_err_t cansimple_encode_enc_count(const cansimple_enc_count_t *cnt,
+                                      uint8_t out_data[CANSIMPLE_FRAME_LEN])
+{
+    if ((cnt == NULL) || (out_data == NULL))
+    {
+        return KEEL_ERR_INVALID_ARG;
+    }
+
+    pack_u32_le(&out_data[0], (uint32_t)cnt->shadow_count);
+    pack_u32_le(&out_data[4], (uint32_t)cnt->count_in_cpr);
     return KEEL_OK;
 }
 

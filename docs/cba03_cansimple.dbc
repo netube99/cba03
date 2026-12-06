@@ -21,6 +21,10 @@ BO_ 9 Axis0_Get_Encoder_Estimates: 8 Axis0
  SG_ Pos_Estimate : 0|32@1- (1,0) [0|0] "rev" Host
  SG_ Vel_Estimate : 32|32@1- (1,0) [0|0] "rev/s" Host
 
+BO_ 10 Axis0_Get_Encoder_Count: 8 Axis0
+ SG_ Shadow_Count : 0|32@1- (1,0) [0|0] "cnt" Host
+ SG_ Count_in_CPR : 32|32@1- (1,0) [0|0] "cnt" Host
+
 BO_ 11 Axis0_Set_Controller_Mode: 8 Host
  SG_ Control_Mode : 0|32@1+ (1,0) [0|255] "" Axis0
  SG_ Input_Mode : 32|32@1+ (1,0) [0|255] "" Axis0

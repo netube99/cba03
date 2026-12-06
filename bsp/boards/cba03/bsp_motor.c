@@ -1,5 +1,6 @@
 #include "bsp/bsp.h"
 #include "board_rev_cfg.h"
+#include "core/osal.h"
 
 #include "n32h47x_48x.h"
 #include "n32h47x_48x_adc.h"
@@ -34,7 +35,8 @@ static void init_spi1_encoder(void)
     RCC_EnableAPB2PeriphClk(RCC_APB2_PERIPH_AFIO | RCC_APB2_PERIPH_SPI1,
                             ENABLE);
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_DMA2, ENABLE);
-    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB,
+    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB |
+                                RCC_AHB_PERIPHEN_GPIOD,
                             ENABLE);
 
     /* Free PA15, PB3, PB4 from JTAG while preserving SWD (PA13/PA14). */
@@ -49,6 +51,11 @@ static void init_spi1_encoder(void)
     gpio.GPIO_Slew_Rate = GPIO_SLEW_RATE_FAST;
     gpio.GPIO_Current = GPIO_DS_12mA;
     GPIO_InitPeripheral(GPIOA, &gpio);
+
+    /* PD1 = Secondary KTH7823 CS (active low, default high). */
+    GPIO_SetBits(GPIOD, GPIO_PIN_1);
+    gpio.Pin = GPIO_PIN_1;
+    GPIO_InitPeripheral(GPIOD, &gpio);
 
     /* PB3/4/5 = SPI1 SCK/MISO/MOSI (AF2). */
     gpio.Pin = GPIO_PIN_3 | GPIO_PIN_4 | GPIO_PIN_5;
@@ -414,6 +421,45 @@ void bsp_motor_stop(void)
 uint32_t bsp_motor_isr_count(void)
 {
     return g_isr_count;
+}
+
+keel_err_t bsp_motor_read_sec_encoder(uint16_t *out_raw)
+{
+    if (out_raw == NULL)
+    {
+        return KEEL_ERR_INVALID_ARG;
+    }
+
+    uint32_t irq_state = osal_irq_save();
+    GPIO_SetBits(GPIOA, GPIO_PIN_15);
+    GPIO_ResetBits(GPIOD, GPIO_PIN_1);
+    DMA_EnableChannel(DMA2_CH1, DISABLE);
+    DMA_EnableChannel(DMA2_CH2, DISABLE);
+    DMA_ClearFlag(DMA_FLAG_TC1 | DMA_FLAG_TC2, DMA2);
+    DMA_SetCurrDataCounter(DMA2_CH1, 1u);
+    DMA_SetCurrDataCounter(DMA2_CH2, 1u);
+    DMA_EnableChannel(DMA2_CH1, ENABLE);
+    DMA_EnableChannel(DMA2_CH2, ENABLE);
+
+    bool done = false;
+    for (uint32_t guard = 0u; guard < 2000u; guard++)
+    {
+        if (DMA_GetFlagStatus(DMA_FLAG_TC1, DMA2) == SET)
+        {
+            done = true;
+            break;
+        }
+    }
+    GPIO_SetBits(GPIOD, GPIO_PIN_1);
+    uint16_t val = g_spi_rx_word;
+    osal_irq_restore(irq_state);
+
+    if (!done)
+    {
+        return KEEL_ERR_TIMEOUT;
+    }
+    *out_raw = val;
+    return KEEL_OK;
 }
 
 /* Reason: CMSIS fixed vector name for 40 kHz FOC control loop */
