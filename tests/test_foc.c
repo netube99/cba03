@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define TEST_ASSERT(cond)                                                    \
     do                                                                       \
@@ -401,73 +402,91 @@ static void test_foc_closed_loop_plant_sim(void)
 
 static void test_can_proto(void)
 {
-    uint8_t buf[CAN_PROTO_FRAME_LEN] = {0};
+    uint8_t buf[CANSIMPLE_FRAME_LEN] = {0};
+    cansimple_rx_t rx = {0};
 
-    can_proto_cmd_t cmd_in = {
-        .opcode = (uint8_t)CAN_CMD_VELOCITY,
-        .flags = 0x5Au,
-        .param0 = -3.25f,
-        .param1 = 0.45f,
-    };
-    can_proto_cmd_t cmd_out = {0};
-    TEST_ASSERT(can_proto_encode_cmd(&cmd_in, buf) == KEEL_OK);
-    TEST_ASSERT(can_proto_decode_cmd(buf, sizeof(buf), &cmd_out) == KEEL_OK);
-    TEST_ASSERT(cmd_out.opcode == cmd_in.opcode);
-    TEST_ASSERT(cmd_out.flags == cmd_in.flags);
-    TEST_NEAR(cmd_out.param0, cmd_in.param0, 1e-6f);
-    TEST_NEAR(cmd_out.param1, cmd_in.param1, 1e-3f);
+    /* Wrong node_id rejected with NOT_FOUND. */
+    uint32_t wrong_id = CANSIMPLE_MAKE_ID(3u, CANSIMPLE_CMD_ESTOP);
+    TEST_ASSERT(cansimple_decode_rx(0u, wrong_id, buf, 0u, false, &rx) ==
+                KEEL_ERR_NOT_FOUND);
 
-    /* Reject bad length and bad opcode. */
-    TEST_ASSERT(can_proto_decode_cmd(buf, 4u, &cmd_out) ==
+    /* Set_Axis_State (0x07) decode + short-frame rejection. */
+    uint32_t id_state = CANSIMPLE_MAKE_ID(0u, CANSIMPLE_CMD_SET_AXIS_STATE);
+    buf[0] = CANSIMPLE_STATE_CLOSED_LOOP_CONTROL;
+    buf[1] = 0u;
+    buf[2] = 0u;
+    buf[3] = 0u;
+    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 2u, false, &rx) ==
                 KEEL_ERR_INVALID_ARG);
-    buf[0] = 0xFFu;
-    TEST_ASSERT(can_proto_decode_cmd(buf, sizeof(buf), &cmd_out) ==
-                KEEL_ERR_INVALID_ARG);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 4u, false, &rx) ==
+                KEEL_OK);
+    TEST_ASSERT(rx.cmd_id == CANSIMPLE_CMD_SET_AXIS_STATE);
+    TEST_ASSERT(rx.u32_a == CANSIMPLE_STATE_CLOSED_LOOP_CONTROL);
 
-    /* Telemetry 0 round-trip. */
-    can_proto_tlm0_t t0_in = {
-        .mode = (uint8_t)FOC_MODE_CURRENT,
-        .fault_mask = 0x02u,
-        .v_bus = 24.125f,
-        .iq_a = -1.234f,
-        .vel_rad_s = 12.34f,
-    };
-    can_proto_tlm0_t t0_out = {0};
-    TEST_ASSERT(can_proto_encode_tlm0(&t0_in, buf) == KEEL_OK);
-    TEST_ASSERT(can_proto_decode_tlm0(buf, sizeof(buf), &t0_out) == KEEL_OK);
-    TEST_ASSERT(t0_out.mode == t0_in.mode);
-    TEST_ASSERT(t0_out.fault_mask == t0_in.fault_mask);
-    TEST_NEAR(t0_out.v_bus, t0_in.v_bus, 0.002f);
-    TEST_NEAR(t0_out.iq_a, t0_in.iq_a, 0.002f);
-    TEST_NEAR(t0_out.vel_rad_s, t0_in.vel_rad_s, 0.02f);
+    /* Set_Controller_Mode (0x0B) decode. */
+    uint32_t id_mode = CANSIMPLE_MAKE_ID(0u, CANSIMPLE_CMD_SET_CONTROLLER_MODE);
+    uint32_t cm = CANSIMPLE_CTRL_POSITION;
+    uint32_t im = CANSIMPLE_INPUT_PASSTHROUGH;
+    memcpy(&buf[0], &cm, 4u);
+    memcpy(&buf[4], &im, 4u);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_mode, buf, 8u, false, &rx) ==
+                KEEL_OK);
+    TEST_ASSERT(rx.u32_a == CANSIMPLE_CTRL_POSITION);
+    TEST_ASSERT(rx.u32_b == CANSIMPLE_INPUT_PASSTHROUGH);
 
-    /* Telemetry 1 round-trip. */
-    can_proto_tlm1_t t1_in = {
-        .mech_pos_rad = -12.3456f,
-        .enc_raw = 43210u,
-        .id_a = 0.085f,
-    };
-    can_proto_tlm1_t t1_out = {0};
-    TEST_ASSERT(can_proto_encode_tlm1(&t1_in, buf) == KEEL_OK);
-    TEST_ASSERT(can_proto_decode_tlm1(buf, sizeof(buf), &t1_out) == KEEL_OK);
-    TEST_NEAR(t1_out.mech_pos_rad, t1_in.mech_pos_rad, 1e-5f);
-    TEST_ASSERT(t1_out.enc_raw == t1_in.enc_raw);
-    TEST_NEAR(t1_out.id_a, t1_in.id_a, 0.002f);
+    /* Set_Input_Pos (0x0C) decode with vel_ff and torque_ff. */
+    uint32_t id_pos = CANSIMPLE_MAKE_ID(0u, CANSIMPLE_CMD_SET_INPUT_POS);
+    float pos_turns = 1.25f;
+    int16_t vel_ff = -500;
+    int16_t trq_ff = 250;
+    memcpy(&buf[0], &pos_turns, 4u);
+    memcpy(&buf[4], &vel_ff, 2u);
+    memcpy(&buf[6], &trq_ff, 2u);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_pos, buf, 8u, false, &rx) ==
+                KEEL_OK);
+    TEST_NEAR(rx.f32_a, 1.25f, 1e-6f);
+    TEST_NEAR(rx.f32_b, -0.50f, 1e-4f);
+    TEST_NEAR(rx.f32_c, 0.25f, 1e-4f);
 
-    /* Diagnostic frame round-trip. */
-    can_proto_diag_t d_in = {
-        .ia_a = 1.111f,
-        .ib_a = -0.555f,
-        .ic_a = -0.556f,
-        .isr_counter = 0xBEEFu,
+    /* Set_Input_Vel (0x0D) decode. */
+    uint32_t id_vel = CANSIMPLE_MAKE_ID(0u, CANSIMPLE_CMD_SET_INPUT_VEL);
+    float vel_turns = -2.5f;
+    float trq_ff_f = 0.12f;
+    memcpy(&buf[0], &vel_turns, 4u);
+    memcpy(&buf[4], &trq_ff_f, 4u);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_vel, buf, 8u, false, &rx) ==
+                KEEL_OK);
+    TEST_NEAR(rx.f32_a, -2.5f, 1e-6f);
+    TEST_NEAR(rx.f32_b, 0.12f, 1e-6f);
+
+    /* Heartbeat (0x01) encode verification. */
+    cansimple_heartbeat_t hb = {
+        .axis_error = 0x00000005u,
+        .axis_state = CANSIMPLE_STATE_CLOSED_LOOP_CONTROL,
+        .flags = 0x01u,
     };
-    can_proto_diag_t d_out = {0};
-    TEST_ASSERT(can_proto_encode_diag(&d_in, buf) == KEEL_OK);
-    TEST_ASSERT(can_proto_decode_diag(buf, sizeof(buf), &d_out) == KEEL_OK);
-    TEST_NEAR(d_out.ia_a, d_in.ia_a, 0.002f);
-    TEST_NEAR(d_out.ib_a, d_in.ib_a, 0.002f);
-    TEST_NEAR(d_out.ic_a, d_in.ic_a, 0.002f);
-    TEST_ASSERT(d_out.isr_counter == d_in.isr_counter);
+    TEST_ASSERT(cansimple_encode_heartbeat(&hb, buf) == KEEL_OK);
+    TEST_ASSERT(buf[0] == 0x05u);
+    TEST_ASSERT(buf[4] == CANSIMPLE_STATE_CLOSED_LOOP_CONTROL);
+    TEST_ASSERT(buf[5] == 0x01u);
+
+    /* Encoder_Estimates (0x09), Get_Iq (0x14), Bus_VI (0x17), Torques (0x1C). */
+    cansimple_encoder_t enc = {.pos_turns = 3.5f, .vel_turns_s = -1.25f};
+    TEST_ASSERT(cansimple_encode_encoder(&enc, buf) == KEEL_OK);
+    float f0 = 0.0f;
+    float f1 = 0.0f;
+    memcpy(&f0, &buf[0], 4u);
+    memcpy(&f1, &buf[4], 4u);
+    TEST_NEAR(f0, 3.5f, 1e-6f);
+    TEST_NEAR(f1, -1.25f, 1e-6f);
+
+    cansimple_iq_t iq = {.iq_setpoint_a = 0.5f, .iq_measured_a = 0.48f};
+    TEST_ASSERT(cansimple_encode_iq(&iq, buf) == KEEL_OK);
+    cansimple_bus_vi_t vi = {.bus_voltage_v = 24.2f, .bus_current_a = 0.3f};
+    TEST_ASSERT(cansimple_encode_bus_vi(&vi, buf) == KEEL_OK);
+    cansimple_torques_t trq = {.torque_target_nm = 0.05f,
+                               .torque_estimate_nm = 0.049f};
+    TEST_ASSERT(cansimple_encode_torques(&trq, buf) == KEEL_OK);
 }
 
 int main(void)

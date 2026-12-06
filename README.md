@@ -4,29 +4,32 @@ Lightweight, baremetal Field-Oriented Control (FOC) firmware for the **CBA03 (CB
 
 ## Highlights
 
-- **Minimal & Deterministic**: Baremetal 40 kHz current loop (`ATIM1_UP_IRQHandler`) + 4 kHz cascaded velocity/position loop, zero dynamic heap (`keel_newlib_noheap`), ~25.7 KB Flash / ~10.8 KB RAM.
-- **OpenBootloader-Compatible**: Linked at `0x08008000` (`SCB->VTOR = 0x08008000`), preserving the factory 32 KB CAN OpenBootloader (`0x08000000–0x08007FFF`), 16 KB config area, and 16 B SRAM handshake region.
-- **Hardware-Agnostic Core & TDD**: All FOC math (`foc_math`), control loops (`foc_ctrl`), magnetic encoder logic (`kth7823`), and CAN protocol (`can_proto`) live in Zone A (`drivers/` & `middleware/`) with zero vendor SDK headers and full host unit tests + dynamic motor plant simulation under `host_sim` and `host_sim_asan` (ASan + UBSan).
+- **Minimal & Deterministic**: Baremetal 40 kHz current loop (`ATIM1_UP_IRQHandler`) + 4 kHz cascaded velocity/position loop, zero dynamic heap (`keel_newlib_noheap`), ~26.6 KB Flash / ~10.8 KB RAM.
+- **Direct Boot (`0x08000000`)**: Linked directly at Flash start (`0x08000000`, 512 KB Flash / 144 KB RAM, `SCB->VTOR = 0x08000000`) with zero bootloader offset or startup delay.
+- **Industry-Standard ODrive CANSimple over CAN FD (1M / 5M BRS)**:
+  - Hardware `FDCAN2` (`PB6`/`PB7`, 40 MHz kernel clock) running **ISO 11898-1:2015 CAN FD** at **1 Mbit/s nominal / 5 Mbit/s data (BRS)** with TX Delay Compensation (`TDC = 5`).
+  - Compatible with open-source SocketCAN GUIs and ecosystems (**SavvyCAN**, **PlotJuggler**, **Foxglove**, **ROS 2 `odrive_ros2_control`**, **`python-can` / `cantools`**) using the included [docs/cba03_cansimple.dbc](./docs/cba03_cansimple.dbc).
+- **Hardware-Agnostic Core & TDD**: All FOC math (`foc_math`), control loops (`foc_ctrl`), magnetic encoder logic (`kth7823`), and CANSimple protocol (`can_proto`) live in Zone A (`drivers/` & `middleware/`) with zero vendor SDK headers and full host unit tests + dynamic motor plant simulation under `host_sim` and `host_sim_asan` (ASan + UBSan).
 - **Verified Hardware Bring-up**:
   - 24 MHz HSE → 240 MHz PLL (Flash 5 wait states + ICACHE + Prefetch)
   - 40 kHz center-aligned complementary PWM (`ATIM1`, 83.3 ns deadtime, peak `CNT=ARR` ADC trigger priming)
   - Low-side 3-shunt current sensing (`PGA1/2/3` diff gain 12 → `ADC1/2/3` injected, physical `ADC3=U / ADC2=V / ADC1=W` mapping + KCL high-duty reconstruction)
   - `KTH7823` 16-bit magnetic encoder over `SPI1 + DMA2` (7.5 MHz, Mode 3)
-  - `FDCAN2` Classic CAN 1 Mbit/s (`PB6`/`PB7`, 80% sample point, Bus-Off auto-recovery)
-  - Automatic low-voltage alignment (`ALIGN`) detecting pole pairs, encoder direction, and electrical zero offset
+  - Automatic low-voltage calibration (`FULL_CALIBRATION_SEQUENCE`) detecting pole pairs, encoder direction, and electrical zero offset
 
 ## Repository Layout
 
 ```text
-app/                Application loop: 40 kHz FOC callback + CAN command/telemetry
+app/                Application loop: 40 kHz FOC callback + ODrive CANSimple FD handler
 bsp/
-  bsp.h             Hardware-free board & motor contract
+  bsp.h             Hardware-free board & motor/CAN contract
   mcu/n32h473/      N32H473 clock (240 MHz), SysTick, USART3, OSAL port
-  boards/cba03/     CBA03 BSP (FDCAN2, SPI1+DMA2, PGA/ADC+DMA1, ATIM1, HardFault)
+  boards/cba03/     CBA03 BSP (FDCAN2 FD+BRS, SPI1+DMA2, PGA/ADC+DMA1, ATIM1, HardFault)
   boards/host_sim/  Host simulation stubs
 core/               keel C17 primitives (types, err, assert, log, ringbuf, osal)
+docs/               Architecture, BARR-C style guide, and cba03_cansimple.dbc
 drivers/            Passive drivers (kth7823 magnetic encoder, led)
-middleware/         foc_math, foc_ctrl, can_proto, kv
+middleware/         foc_math, foc_ctrl, can_proto (ODrive CANSimple), kv
 tests/              Host unit tests & closed-loop dynamic motor simulation
 third_party/        Read-only official N32H47x_48x SDK v1.0.0 & CMSIS DFP pack
 tools/              keel check.py (format, arch-boundary, clang-tidy, CI matrix)
@@ -57,28 +60,36 @@ python3 tools/check.py ci
 cmake --preset cba03
 cmake --build --preset cba03
 
-# Flash via CMSIS-DAP @ 250 kHz (sector erase at 0x08008000, preserves OpenBootloader)
+# Flash directly to 0x08000000 via CMSIS-DAP @ 250 kHz
 cmake --build --preset cba03 --target flash
 ```
 
-## CAN Protocol (Classic CAN, 1 Mbit/s, Standard 11-bit ID)
+## ODrive CANSimple over CAN FD (1M / 5M BRS)
 
-### Host → CBA03 Command (`0x100`, 8 bytes)
+- **Bus settings**: ISO CAN FD, `1 Mbit/s` nominal (80% SP), `5 Mbit/s` data with BRS (75% SP, TDC enabled).
+- **SocketCAN bring-up** (e.g. CANable 2.0 `gs_usb`):
+  ```bash
+  sudo ip link set can0 type can bitrate 1000000 dbitrate 5000000 fd on
+  sudo ip link set can0 up
+  ```
+- **Standard 11-bit ID**: `arb_id = (node_id << 5) | cmd_id` (default `node_id = 0`).
+- **DBC file for GUIs**: load [docs/cba03_cansimple.dbc](./docs/cba03_cansimple.dbc) in **SavvyCAN**, **PlotJuggler**, **Foxglove**, or `cantools`.
 
-| Byte | Type | Field | Description |
+| Cmd ID | Name | Dir | Payload (Little-Endian) |
 | :--- | :--- | :--- | :--- |
-| `0` | `uint8` | `opcode` | `0=IDLE`, `1=CLEAR_FAULT`, `2=ALIGN`, `3=OPENLOOP`, `4=CURRENT`, `5=VELOCITY`, `6=POSITION` |
-| `1` | `uint8` | `flags` | Reserved (`0`) |
-| `2..5` | `float32` (LE) | `param0` | Target `Iq` [A] / `vel` [rad/s] / `pos` [rad] / openloop `Vq` [V] |
-| `6..7` | `int16` (LE) | `param1` | Secondary parameter in milli-units (e.g. openloop `Vd` [mV]) |
-
-### CBA03 → Host Telemetry
-
-- **`0x200` (`TLM0`, 50 Hz)**: `mode (u8)`, `fault_mask (u8)`, `vbus_mv (u16)`, `iq_ma (i16)`, `vel_0p01_rad_s (i16)`
-- **`0x201` (`TLM1`, 50 Hz)**: `mech_pos_rad (f32)`, `enc_raw (u16)`, `id_ma (i16)`
-- **`0x202` (`DIAG`, 10 Hz)**: `ia_ma (i16)`, `ib_ma (i16)`, `ic_ma (i16)`, `isr_cnt_shr8 (u16)`
-
-Fault bitmask: `0x01` overvoltage (`> 60 V`), `0x02` undervoltage (`< 10 V`), `0x04` overcurrent (`> 15 A`), `0x08` not calibrated (run `ALIGN` before closed-loop modes).
+| `0x001` | `Heartbeat` | TX (10 Hz) | `axis_error (u32)`, `axis_state (u8)`, `flags (u8)` |
+| `0x002` | `Estop` | RX | Immediate transition to `IDLE` |
+| `0x007` | `Set_Axis_State` | RX | `requested_state (u32)`: `1=IDLE`, `3/7=CALIB`, `8=CLOSED_LOOP` |
+| `0x009` | `Get_Encoder_Estimates` | TX (50 Hz) / Query | `pos_estimate (f32, rev)`, `vel_estimate (f32, rev/s)` |
+| `0x00B` | `Set_Controller_Mode` | RX | `control_mode (u32: 1=TORQUE, 2=VEL, 3=POS)`, `input_mode (u32: 1)` |
+| `0x00C` | `Set_Input_Pos` | RX | `pos (f32, rev)`, `vel_ff (i16, 0.001 rev/s)`, `torque_ff (i16, 0.001 Nm)` |
+| `0x00D` | `Set_Input_Vel` | RX | `vel (f32, rev/s)`, `torque_ff (f32, Nm)` |
+| `0x00E` | `Set_Input_Torque` | RX | `torque (f32, Nm)` |
+| `0x00F` | `Set_Limits` | RX | `vel_limit (f32, rev/s)`, `current_limit (f32, A)` |
+| `0x014` | `Get_Iq` | TX (50 Hz) / Query | `iq_setpoint (f32, A)`, `iq_measured (f32, A)` |
+| `0x017` | `Get_Bus_Voltage_Current` | TX (10 Hz) / Query | `bus_voltage (f32, V)`, `bus_current (f32, A)` |
+| `0x018` | `Clear_Errors` | RX | Clear latched fault flags |
+| `0x01C` | `Get_Torques` | Query | `torque_target (f32, Nm)`, `torque_estimate (f32, Nm)` |
 
 ## License
 

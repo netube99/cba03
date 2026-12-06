@@ -55,7 +55,7 @@ target_compile_definitions(n32h473_sdk
         ${KEEL_MCU_PART}
         USE_STDPERIPH_DRIVER
         HSE_VALUE=24000000
-        VECT_TAB_OFFSET=0x8000
+        VECT_TAB_OFFSET=0x0
 )
 
 target_include_directories(n32h473_sdk

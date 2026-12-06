@@ -1,14 +1,14 @@
-/* N32H473CE Linker Script for CBA03 (OpenBootloader-compatible).
- * Flash: 0x08008000 .. 0x0807BFFF (464 KB; preserves 32 KB bootloader + 16 KB config)
- * SRAM : 0x20000000 .. 0x20023FEF (144 KB - 16 B; preserves 16 B bootloader handshake)
+/* N32H473CE Linker Script for CBA03 (direct boot at 0x08000000).
+ * Flash: 0x08000000 .. 0x0807FFFF (512 KB)
+ * SRAM : 0x20000000 .. 0x20023FFF (144 KB)
  */
 
 ENTRY(Reset_Handler)
 
 MEMORY
 {
-    FLASH (rx)  : ORIGIN = 0x08008000, LENGTH = 464K
-    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 147440
+    FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
+    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 144K
 }
 
 PHDRS

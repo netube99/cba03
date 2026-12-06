@@ -1,0 +1,71 @@
+VERSION ""
+
+NS_ :
+	SIG_VALTYPE_
+
+BS_:
+
+BU_: Host Axis0
+
+BO_ 1 Axis0_Heartbeat: 8 Axis0
+ SG_ Axis_Error : 0|32@1+ (1,0) [0|4294967295] "" Host
+ SG_ Axis_State : 32|8@1+ (1,0) [0|255] "" Host
+ SG_ Axis_Flags : 40|8@1+ (1,0) [0|255] "" Host
+
+BO_ 2 Axis0_Estop: 0 Host
+
+BO_ 7 Axis0_Set_Axis_State: 4 Host
+ SG_ Axis_Requested_State : 0|32@1+ (1,0) [0|255] "" Axis0
+
+BO_ 9 Axis0_Get_Encoder_Estimates: 8 Axis0
+ SG_ Pos_Estimate : 0|32@1- (1,0) [0|0] "rev" Host
+ SG_ Vel_Estimate : 32|32@1- (1,0) [0|0] "rev/s" Host
+
+BO_ 11 Axis0_Set_Controller_Mode: 8 Host
+ SG_ Control_Mode : 0|32@1+ (1,0) [0|255] "" Axis0
+ SG_ Input_Mode : 32|32@1+ (1,0) [0|255] "" Axis0
+
+BO_ 12 Axis0_Set_Input_Pos: 8 Host
+ SG_ Input_Pos : 0|32@1- (1,0) [0|0] "rev" Axis0
+ SG_ Vel_FF : 32|16@1- (0.001,0) [0|0] "rev/s" Axis0
+ SG_ Torque_FF : 48|16@1- (0.001,0) [0|0] "Nm" Axis0
+
+BO_ 13 Axis0_Set_Input_Vel: 8 Host
+ SG_ Input_Vel : 0|32@1- (1,0) [0|0] "rev/s" Axis0
+ SG_ Input_Torque_FF : 32|32@1- (1,0) [0|0] "Nm" Axis0
+
+BO_ 14 Axis0_Set_Input_Torque: 4 Host
+ SG_ Input_Torque : 0|32@1- (1,0) [0|0] "Nm" Axis0
+
+BO_ 15 Axis0_Set_Limits: 8 Host
+ SG_ Velocity_Limit : 0|32@1- (1,0) [0|0] "rev/s" Axis0
+ SG_ Current_Limit : 32|32@1- (1,0) [0|0] "A" Axis0
+
+BO_ 20 Axis0_Get_Iq: 8 Axis0
+ SG_ Iq_Setpoint : 0|32@1- (1,0) [0|0] "A" Host
+ SG_ Iq_Measured : 32|32@1- (1,0) [0|0] "A" Host
+
+BO_ 23 Axis0_Get_Bus_Voltage_Current: 8 Axis0
+ SG_ Bus_Voltage : 0|32@1- (1,0) [0|0] "V" Host
+ SG_ Bus_Current : 32|32@1- (1,0) [0|0] "A" Host
+
+BO_ 24 Axis0_Clear_Errors: 0 Host
+
+BO_ 28 Axis0_Get_Torques: 8 Axis0
+ SG_ Torque_Target : 0|32@1- (1,0) [0|0] "Nm" Host
+ SG_ Torque_Estimate : 32|32@1- (1,0) [0|0] "Nm" Host
+
+SIG_VALTYPE_ 9 Pos_Estimate : 1;
+SIG_VALTYPE_ 9 Vel_Estimate : 1;
+SIG_VALTYPE_ 12 Input_Pos : 1;
+SIG_VALTYPE_ 13 Input_Vel : 1;
+SIG_VALTYPE_ 13 Input_Torque_FF : 1;
+SIG_VALTYPE_ 14 Input_Torque : 1;
+SIG_VALTYPE_ 15 Velocity_Limit : 1;
+SIG_VALTYPE_ 15 Current_Limit : 1;
+SIG_VALTYPE_ 20 Iq_Setpoint : 1;
+SIG_VALTYPE_ 20 Iq_Measured : 1;
+SIG_VALTYPE_ 23 Bus_Voltage : 1;
+SIG_VALTYPE_ 23 Bus_Current : 1;
+SIG_VALTYPE_ 28 Torque_Target : 1;
+SIG_VALTYPE_ 28 Torque_Estimate : 1;

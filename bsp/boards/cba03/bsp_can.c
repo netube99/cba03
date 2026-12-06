@@ -8,7 +8,7 @@
 #include "n32h47x_48x_gpio.h"
 #include "n32h47x_48x_rcc.h"
 
-/* FDCAN2 message RAM in SRAM (512 words = 2 KB, plenty for 16 RX + 8 TX Classic frames). */
+/* FDCAN2 message RAM in SRAM (512 words = 2 KB). */
 static uint32_t g_fdcan_msg_ram[512] CORE_ALIGNED(4);
 static FDCAN_MsgRamType g_fdcan_msg_info = {0};
 static bool g_can_ready = false;
@@ -58,10 +58,12 @@ keel_err_t cba03_can_init(void)
     FDCAN_DeInit(FDCAN2);
     memset(g_fdcan_msg_ram, 0, sizeof(g_fdcan_msg_ram));
 
-    /* Classic CAN 1 Mbit/s @ 40 MHz kernel clock:
-     * Prescaler=1, TimeSeg1=31, TimeSeg2=8, SJW=2 -> 40 TQ, 80.0% sample point. */
+    /* CAN FD with BRS @ 40 MHz kernel clock:
+     * - Nominal: 1 Mbit/s (Presc=1, Seg1=31, Seg2=8, SJW=2 -> 40 TQ, 80.0% SP)
+     * - Data   : 5 Mbit/s (Presc=1, Seg1=5,  Seg2=2, SJW=1 ->  8 TQ, 75.0% SP)
+     */
     FDCAN_InitType init = {0};
-    init.FrameFormat = FDCAN_FRAME_CLASSIC;
+    init.FrameFormat = FDCAN_FRAME_FD_BRS;
     init.Mode = FDCAN_MODE_NORMAL;
     init.AutoRetransmission = ENABLE;
     init.TransmitPause = DISABLE;
@@ -72,8 +74,8 @@ keel_err_t cba03_can_init(void)
     init.TimeSeg2 = 8u;
     init.DataPrescaler = 1u;
     init.DataSyncJumpWidth = 1u;
-    init.DataTimeSeg1 = 15u;
-    init.DataTimeSeg2 = 4u;
+    init.DataTimeSeg1 = 5u;
+    init.DataTimeSeg2 = 2u;
     init.MsgRamStrAddr = (uint32_t)(uintptr_t)g_fdcan_msg_ram;
     init.MsgRamOffset = 0u;
     init.StdFilterSize = 2u;
@@ -96,9 +98,14 @@ keel_err_t cba03_can_init(void)
         return KEEL_ERR_IO;
     }
 
-    /* Accept all standard ID frames into RX FIFO0; reject extended/remote frames. */
+    /* ISO 11898-1:2015 CAN FD + mandatory TDC for 5 Mbit/s data phase. */
+    FDCAN_EnableISOMode(FDCAN2);
+    FDCAN_ConfigTxDelayCompensation(FDCAN2, 5u, 5u);
+    FDCAN_EnableTxDelayCompensation(FDCAN2);
+
+    /* Accept standard data & remote frames in RX FIFO0; reject extended frames. */
     FDCAN_ConfigGlobalFilter(FDCAN2, FDCAN_ACCEPT_STD_IN_RX_FIFO0,
-                             FDCAN_REJECT_EXT, FDCAN_REJECT_STD_REMOTE,
+                             FDCAN_REJECT_EXT, FDCAN_FILTER_STD_REMOTE,
                              FDCAN_REJECT_EXT_REMOTE);
     FDCAN_Start(FDCAN2);
 
@@ -116,11 +123,12 @@ keel_err_t bsp_can_send(const bsp_can_frame_t *frame)
     FDCAN_TxHeaderType hdr = {0};
     hdr.IdType = FDCAN_STANDARD_ID;
     hdr.ID = frame->id & 0x7FFu;
-    hdr.TxFrameType = FDCAN_DATA_FRAME;
+    hdr.TxFrameType = frame->is_rtr ? FDCAN_REMOTE_FRAME : FDCAN_DATA_FRAME;
     hdr.DataLength = len_to_dlc(frame->len);
     hdr.ErrorState = FDCAN_ESI_ACTIVE;
-    hdr.BitRateSwitch = FDCAN_BRS_OFF;
-    hdr.FDFormat = FDCAN_CLASSIC_CAN;
+    hdr.FDFormat = frame->is_fd ? FDCAN_FD_CAN : FDCAN_CLASSIC_CAN;
+    hdr.BitRateSwitch =
+        (frame->is_fd && frame->brs) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
     hdr.TxEventFifo = FDCAN_NO_TX_EVENTS;
     hdr.MsgMarker = 0u;
 
@@ -155,6 +163,9 @@ bool bsp_can_recv(bsp_can_frame_t *out_frame)
 
     out_frame->id = hdr.ID;
     out_frame->len = dlc_to_len(hdr.DataLength);
+    out_frame->is_fd = (hdr.FDFormat == FDCAN_FD_CAN);
+    out_frame->brs = (hdr.BitRateSwitch == FDCAN_BRS_ON);
+    out_frame->is_rtr = (hdr.RxFrameType == FDCAN_REMOTE_FRAME);
     memcpy(out_frame->data, buf, out_frame->len);
     return true;
 }

@@ -66,7 +66,7 @@ static void uart_log_sink(const char *data, size_t len, const void *ctx)
 keel_err_t bsp_stage1_early_init(void)
 {
     /* Relocate vector table to App base (0x08008000, preserving OpenBootloader). */
-    SCB->VTOR = 0x08008000u;
+    SCB->VTOR = 0x08000000u;
     NVIC_SetPriorityGrouping(3u);
 
     cba03_fault_init();

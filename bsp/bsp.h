@@ -90,6 +90,9 @@ typedef struct
 {
     uint32_t id;
     uint8_t len;
+    bool is_fd;
+    bool brs;
+    bool is_rtr;
     uint8_t data[8];
 } bsp_can_frame_t;
 
