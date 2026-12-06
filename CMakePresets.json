@@ -1,0 +1,44 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "_base_host",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "BOARD": "host_sim",
+        "BOARD_REV": "1_0",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "_base_arm_gcc",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "BOARD_REV": "1_0",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "host_sim",
+      "displayName": "Host Simulation (rev 1_0)",
+      "inherits": "_base_host",
+      "binaryDir": "${sourceDir}/build/host_sim_1_0"
+    },
+    {
+      "name": "host_sim_asan",
+      "displayName": "Host Simulation ASan + UBSan (rev 1_0)",
+      "inherits": "_base_host",
+      "binaryDir": "${sourceDir}/build/host_sim_asan_1_0",
+      "cacheVariables": {
+        "KEEL_SANITIZER": "asan"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host_sim", "configurePreset": "host_sim" },
+    { "name": "host_sim_asan", "configurePreset": "host_sim_asan" }
+  ]
+}
