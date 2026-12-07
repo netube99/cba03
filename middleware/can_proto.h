@@ -100,47 +100,45 @@ typedef struct
 /**
  * @brief Decode an incoming ODrive CANSimple frame addressed to expected_node_id.
  */
-CORE_NODISCARD keel_err_t cansimple_decode_rx(uint8_t expected_node_id,
-                                              uint32_t arb_id,
-                                              const uint8_t *data, size_t len,
-                                              bool is_rtr,
+CORE_NODISCARD keel_err_t cansimple_decode_rx(uint8_t expected_node_id, uint32_t arb_id,
+                                              const uint8_t *data, size_t len, bool is_rtr,
                                               cansimple_rx_t *out_rx);
 
 /**
  * @brief Encode Heartbeat (0x01) payload.
  */
-CORE_NODISCARD keel_err_t cansimple_encode_heartbeat(
-    const cansimple_heartbeat_t *hb, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_heartbeat(const cansimple_heartbeat_t *hb,
+                                                     uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Encoder_Estimates (0x09) payload.
  */
-CORE_NODISCARD keel_err_t cansimple_encode_encoder(
-    const cansimple_encoder_t *enc, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_encoder(const cansimple_encoder_t *enc,
+                                                   uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Encoder_Count (0x0A) payload (primary & secondary raw counts).
  */
-CORE_NODISCARD keel_err_t cansimple_encode_enc_count(
-    const cansimple_enc_count_t *cnt, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_enc_count(const cansimple_enc_count_t *cnt,
+                                                     uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Iq (0x14) payload.
  */
-CORE_NODISCARD keel_err_t cansimple_encode_iq(
-    const cansimple_iq_t *iq, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_iq(const cansimple_iq_t *iq,
+                                              uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Bus_Voltage_Current (0x17) payload.
  */
-CORE_NODISCARD keel_err_t cansimple_encode_bus_vi(
-    const cansimple_bus_vi_t *vi, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_bus_vi(const cansimple_bus_vi_t *vi,
+                                                  uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 /**
  * @brief Encode Get_Torques (0x1C) payload.
  */
-CORE_NODISCARD keel_err_t cansimple_encode_torques(
-    const cansimple_torques_t *trq, uint8_t out_data[CANSIMPLE_FRAME_LEN]);
+CORE_NODISCARD keel_err_t cansimple_encode_torques(const cansimple_torques_t *trq,
+                                                   uint8_t out_data[CANSIMPLE_FRAME_LEN]);
 
 #ifdef __cplusplus
 }

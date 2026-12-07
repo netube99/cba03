@@ -15,7 +15,7 @@ This firmware skeleton (`keel`) is governed by **Restrained Minimalism & Practic
    - `bsp/` implements hardware directly against the native vendor SDK and injects those callbacks into `drivers/` instances — zero extra translation layer, zero lowest-common-denominator loss, and `drivers/` files remain 100% standalone reusable assets.
 4. **5-Layer Flat Unidirectional DAG**:
    ```text
-   app/         ──┬──> bsp/bsp.h (board contract)
+   app/         ──┬──> bsp/bsp.h, bsp/bsp_*.h (hardware-free board contracts)
                   ├──> middleware/
                   ├──> drivers/
                   └──> core/
@@ -23,8 +23,8 @@ This firmware skeleton (`keel`) is governed by **Restrained Minimalism & Practic
    middleware/  ──> drivers/, core/
    drivers/     ──> core/
 
-   bsp/bsp.h           ──> drivers/, core/
-   bsp/boards/<board>/ ──> bsp/bsp.h, drivers/, bsp/mcu/<mcu>/, core/
+   bsp/bsp*.h          ──> drivers/, core/
+   bsp/boards/<board>/ ──> bsp/bsp*.h, drivers/, bsp/mcu/<mcu>/, core/
    bsp/mcu/<mcu>/      ──> core/, third_party/
    bsp/rtos/<rtos>/    ──> core/, third_party/
    ```
@@ -54,7 +54,9 @@ This firmware skeleton (`keel`) is governed by **Restrained Minimalism & Practic
 - **Target-Scoped Flags & Multi-Image Topology**: `board.cmake` exports a reusable `keel_board` library plus `keel_board_configure_executable()` rather than hardcoding a single `firmware` executable, enabling multi-image builds (e.g., Bootloader + App) on the same board. CPU ISA/ABI flags live in `keel_arch_flags` (`INTERFACE`), third-party board configs live in isolated `cfg/{sdk,freertos,rtt}/` directories, and vendor/RTOS macros are strictly target-scoped (zero global `add_compile_definitions`).
 - **Reproducible Builds**: `-fmacro-prefix-map` and `-fdebug-prefix-map` strip host absolute paths from `__FILE__` and debug info; `cmake/fw_meta.cmake` injects `fw_meta_gen.h` (Board, PCB Rev, SemVer, Image Type, Git short hash, Dirty flag, Build type, strict UTC timestamp) into `core/fw_info.c` (explicitly aligned 132-byte read-only `fw_info_t` in `.fw_info`).
 - Embedded targets produce standardized `<board>_rev<rev>[_<image>]_<hash>[-dirty].{elf,bin,hex,map}` artifacts plus a Berkeley size report.
-- **Official Hardware Design Envelope**: `>= 16 KB Flash / >= 4 KB RAM` (baremetal) and `>= 32 KB Flash / >= 8 KB RAM` (FreeRTOS).
+- **Official Hardware & ISA Design Envelope**:
+  - **Target ISA / ABI**: 32-bit C17 flat-address-space MCUs with `CHAR_BIT == 8` (e.g., ARM Cortex-M, RISC-V RV32, Infineon TriCore, Renesas RH850). Explicitly out of scope: 8-bit / segmented-memory MCUs (8051) and non-8-bit-`char` DSPs (e.g., 16-bit-`char` TI C2000).
+  - **Memory footprint**: `>= 16 KB Flash / >= 4 KB RAM` (baremetal) and `>= 32 KB Flash / >= 8 KB RAM` (FreeRTOS).
 - **Zero Code-Generator Backdoors**: Vendor GUI code-gen projects (CubeMX, Work Bench, SysConfig, MCUXpresso) belong strictly in untracked `tmp/`; only minimal distilled, BARR-C:2018-compliant setup code enters `bsp/`.
 
 ## 4. Long-Term Evolution Rules (Anti-Erosion)

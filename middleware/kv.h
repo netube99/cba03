@@ -39,8 +39,7 @@ typedef struct
  * @param slots    Caller-provided static slot array.
  * @param capacity Number of entries in @p slots (> 0).
  */
-CORE_NODISCARD keel_err_t kv_store_init(kv_store_t *store, kv_slot_t *slots,
-                                        size_t capacity);
+CORE_NODISCARD keel_err_t kv_store_init(kv_store_t *store, kv_slot_t *slots, size_t capacity);
 
 /**
  * @brief Reset all entries in the store (keeps the store initialized).
@@ -55,33 +54,30 @@ size_t kv_store_count(kv_store_t *store);
 /**
  * @brief Insert or update a raw byte value for @p key.
  */
-CORE_NODISCARD keel_err_t kv_set_bytes(kv_store_t *store, const char *key,
-                                       const void *data, size_t len);
+CORE_NODISCARD keel_err_t kv_set_bytes(kv_store_t *store, const char *key, const void *data,
+                                       size_t len);
 
 /**
  * @brief Read a raw byte value for @p key.
  */
-CORE_NODISCARD keel_err_t kv_get_bytes(kv_store_t *store, const char *key,
-                                       void *out_data, size_t max_len,
-                                       size_t *out_len);
+CORE_NODISCARD keel_err_t kv_get_bytes(kv_store_t *store, const char *key, void *out_data,
+                                       size_t max_len, size_t *out_len);
 
 /**
  * @brief Insert or update a uint32_t value for @p key.
  */
-CORE_NODISCARD keel_err_t kv_set_u32(kv_store_t *store, const char *key,
-                                     uint32_t value);
+CORE_NODISCARD keel_err_t kv_set_u32(kv_store_t *store, const char *key, uint32_t value);
 
 /**
  * @brief Read a uint32_t value for @p key.
  */
-CORE_NODISCARD keel_err_t kv_get_u32(kv_store_t *store, const char *key,
-                                     uint32_t *out_value);
+CORE_NODISCARD keel_err_t kv_get_u32(kv_store_t *store, const char *key, uint32_t *out_value);
 
 /**
  * @brief Atomically add @p delta to an existing uint32_t key (thread-safe RMW).
  */
-CORE_NODISCARD keel_err_t kv_add_u32(kv_store_t *store, const char *key,
-                                     uint32_t delta, uint32_t *out_new_value);
+CORE_NODISCARD keel_err_t kv_add_u32(kv_store_t *store, const char *key, uint32_t delta,
+                                     uint32_t *out_new_value);
 
 /**
  * @brief Delete an entry by @p key.

@@ -13,8 +13,8 @@ static void pack_u32_le(uint8_t *dst, uint32_t val)
 
 static uint32_t unpack_u32_le(const uint8_t *src)
 {
-    return ((uint32_t)src[0]) | ((uint32_t)src[1] << 8u) |
-           ((uint32_t)src[2] << 16u) | ((uint32_t)src[3] << 24u);
+    return ((uint32_t)src[0]) | ((uint32_t)src[1] << 8u) | ((uint32_t)src[2] << 16u) |
+           ((uint32_t)src[3] << 24u);
 }
 
 static int16_t unpack_i16_le(const uint8_t *src)
@@ -39,9 +39,8 @@ static float unpack_f32_le(const uint8_t *src)
     return val;
 }
 
-keel_err_t cansimple_decode_rx(uint8_t expected_node_id, uint32_t arb_id,
-                               const uint8_t *data, size_t len, bool is_rtr,
-                               cansimple_rx_t *out_rx)
+keel_err_t cansimple_decode_rx(uint8_t expected_node_id, uint32_t arb_id, const uint8_t *data,
+                               size_t len, bool is_rtr, cansimple_rx_t *out_rx)
 {
     if ((out_rx == NULL) || ((data == NULL) && (len > 0u)))
     {
@@ -185,8 +184,7 @@ keel_err_t cansimple_encode_enc_count(const cansimple_enc_count_t *cnt,
     return KEEL_OK;
 }
 
-keel_err_t cansimple_encode_iq(const cansimple_iq_t *iq,
-                               uint8_t out_data[CANSIMPLE_FRAME_LEN])
+keel_err_t cansimple_encode_iq(const cansimple_iq_t *iq, uint8_t out_data[CANSIMPLE_FRAME_LEN])
 {
     if ((iq == NULL) || (out_data == NULL))
     {

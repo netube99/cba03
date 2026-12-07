@@ -42,8 +42,7 @@ typedef struct
 /**
  * @brief Initialize a ring buffer over a caller-owned power-of-two array.
  */
-CORE_NODISCARD keel_err_t ringbuf_init(ringbuf_t *rb, uint8_t *buf,
-                                       size_t size);
+CORE_NODISCARD keel_err_t ringbuf_init(ringbuf_t *rb, uint8_t *buf, size_t size);
 
 /**
  * @brief Reset read and write indices to empty.

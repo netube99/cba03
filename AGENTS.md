@@ -22,14 +22,17 @@ This repository's highest principle is **restrained minimalism with high real-wo
 - **Board CMake & `host_sim` stubs**: [bsp/boards/host_sim/board.cmake](bsp/boards/host_sim/board.cmake) & [bsp/boards/host_sim/board_init.c](bsp/boards/host_sim/board_init.c)
 - **Host unit tests**: [tests/test_unit.c](tests/test_unit.c)
 
-## 3. BSP / MCU Porting & Demo Cleanup
+## 3. BSP / MCU Porting & Reference Board Governance
 - **Before modifying or adding any real MCU/board under `bsp/`**, read [bsp/AGENTS.md](bsp/AGENTS.md).
-- **Initial hardware bring-up**: Reference `bsp/boards/at_start_l021/` and `bsp/mcu/at32l021/` when porting your first real MCU/board.
-- **Demo cleanup checklist** (once bring-up is done, or when starting a clean product repo):
-  - Remove `bsp/boards/at_start_l021/`, `bsp/mcu/at32l021/`, `third_party/packs/`, and the `third_party/at32l021_sdk` submodule/entry in `.gitmodules`.
-  - For baremetal-only projects, also remove `bsp/rtos/`, `third_party/freertos_kernel`, `app/app_freertos.c`, and `*_freertos` presets.
-  - Remove `at_start_l021*` entries from `CMakePresets.json`, rename `project(...)` in `CMakeLists.txt`, and trim demo logic in `app/` as needed.
-  - Run `python3 tools/check.py ci` to verify the cleaned project builds and passes all tests.
+- **Keep the reference board as a non-compiled exemplar**: `bsp/boards/at_start_l021/` and `bsp/mcu/at32l021/` serve as living reference implementations for MCU/board porting. Do **not** delete them prematurely when starting a new project.
+- **Opt-in demo SDK**: `third_party/at32l021_sdk` has `update = none` in `.gitmodules` so it is **not** downloaded by default on `git clone --recursive` or `git submodule update --init`. Only fetch it manually when explicitly compiling the AT-START-L021 demo:
+  - `git submodule update --init --checkout third_party/at32l021_sdk`
+- **Detaching the demo in a product repo**:
+  - Remove `at_start_l021*` entries from `CMakePresets.json` (this fully excludes `at_start_l021` from builds, `clang-tidy`, and `ci` while keeping its source files available as a read-only reference).
+  - Rename `project(...)` in `CMakeLists.txt` and replace/trim demo logic in `app/` as needed.
+  - For baremetal-only projects, you may optionally remove `bsp/rtos/`, `third_party/freertos_kernel`, `app/app_freertos.c`, and `*_freertos` presets.
+  - Physical deletion of `bsp/boards/at_start_l021/`, `bsp/mcu/at32l021/`, `third_party/packs/`, and the `at32l021_sdk` entry in `.gitmodules` is strictly optional.
+  - Run `python3 tools/check.py ci` to verify the product project builds and passes all tests.
 
 ## 4. Mandatory Verification Gates
 Run and pass both gates before completing any change:

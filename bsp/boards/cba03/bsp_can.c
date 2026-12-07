@@ -1,5 +1,5 @@
 #include "bsp/boards/cba03/bsp_can.h"
-#include "bsp/bsp.h"
+#include "bsp/bsp_motor.h"
 
 #include <string.h>
 
@@ -104,9 +104,8 @@ keel_err_t cba03_can_init(void)
     FDCAN_EnableTxDelayCompensation(FDCAN2);
 
     /* Accept standard data & remote frames in RX FIFO0; reject extended frames. */
-    FDCAN_ConfigGlobalFilter(FDCAN2, FDCAN_ACCEPT_STD_IN_RX_FIFO0,
-                             FDCAN_REJECT_EXT, FDCAN_FILTER_STD_REMOTE,
-                             FDCAN_REJECT_EXT_REMOTE);
+    FDCAN_ConfigGlobalFilter(FDCAN2, FDCAN_ACCEPT_STD_IN_RX_FIFO0, FDCAN_REJECT_EXT,
+                             FDCAN_FILTER_STD_REMOTE, FDCAN_REJECT_EXT_REMOTE);
     FDCAN_Start(FDCAN2);
 
     g_can_ready = true;
@@ -127,8 +126,7 @@ keel_err_t bsp_can_send(const bsp_can_frame_t *frame)
     hdr.DataLength = len_to_dlc(frame->len);
     hdr.ErrorState = FDCAN_ESI_ACTIVE;
     hdr.FDFormat = frame->is_fd ? FDCAN_FD_CAN : FDCAN_CLASSIC_CAN;
-    hdr.BitRateSwitch =
-        (frame->is_fd && frame->brs) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
+    hdr.BitRateSwitch = (frame->is_fd && frame->brs) ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
     hdr.TxEventFifo = FDCAN_NO_TX_EVENTS;
     hdr.MsgMarker = 0u;
 

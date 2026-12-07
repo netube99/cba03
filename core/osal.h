@@ -77,8 +77,7 @@ CORE_NODISCARD keel_err_t osal_mutex_init(osal_mutex_t *mtx);
 /**
  * @brief Acquire a mutex with bounded timeout (or OSAL_WAIT_FOREVER).
  */
-CORE_NODISCARD keel_err_t osal_mutex_lock(osal_mutex_t *mtx,
-                                          uint32_t timeout_ms);
+CORE_NODISCARD keel_err_t osal_mutex_lock(osal_mutex_t *mtx, uint32_t timeout_ms);
 
 /**
  * @brief Release a previously acquired mutex.

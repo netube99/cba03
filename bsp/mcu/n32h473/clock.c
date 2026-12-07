@@ -1,3 +1,4 @@
+#include "bsp/bsp.h"
 #include "bsp/mcu/n32h473/mcu_port.h"
 
 #include "n32h47x_48x.h"
@@ -56,8 +57,7 @@ keel_err_t n32h473_clock_init_240mhz(void)
     if (RCC_WaitHseStable() == SUCCESS)
     {
         /* 24 MHz / 4 * 40 / 1 = 240 MHz. */
-        RCC_ConfigPll(RCC_PLL_SRC_HSE, RCC_PLL_PRE_4, RCC_PLL_MUL_40,
-                      RCC_PLLOUT_DIV_1);
+        RCC_ConfigPll(RCC_PLL_SRC_HSE, RCC_PLL_PRE_4, RCC_PLL_MUL_40, RCC_PLLOUT_DIV_1);
         RCC_EnablePll(ENABLE);
         if (wait_rcc_flag(RCC_FLAG_PLLRDF))
         {

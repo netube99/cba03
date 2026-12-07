@@ -1,6 +1,9 @@
-#include "core/osal_port.h"
+#ifndef KEEL_CMSIS_HEADER
+#error "Define KEEL_CMSIS_HEADER via keel_mcu_add_cortex_m() before compiling cortex_m_osal.c"
+#endif
 
-#include "n32h47x_48x.h"
+#include KEEL_CMSIS_HEADER
+#include "core/osal_port.h"
 
 uint32_t osal_port_irq_save(void)
 {

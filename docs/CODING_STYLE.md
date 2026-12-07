@@ -25,17 +25,17 @@ This project adopts **BARR-C:2018** as its sole C17 coding standard, enforced vi
 | Semantic prefixes (review) | `b_` (bool), `p_` (pointer) when helpful | `b_ready`, `p_buf` |
 
 ### Control Flow, Formatting & Keywords
-- **Allman braces**, 4-space indentation, no tabs, LF endings, 80-column limit.
+- **Allman braces**, 4-space indentation, no tabs, LF endings, 100-column limit.
 - Always use `{}` around `if`, `else`, `for`, `while`, `do` bodies; no single-line statements or multiple statements per line.
 - Initialize every local variable at declaration (`cppcoreguidelines-init-variables`).
 - Declare module-internal functions and variables `static`; mark immutable descriptors and read-only pointer parameters `const`.
-- Prefer `core/types.h` portability macros over raw compiler attributes: `CORE_NODISCARD`, `CORE_NORETURN`, `CORE_SECTION(sec)`, `CORE_USED`, `CORE_WEAK`, `CORE_ALIGNED(n)`, `UNUSED(x)`, `ARRAY_SIZE(arr)`.
+- Prefer `core/types.h` portability macros over raw compiler attributes: `CORE_NODISCARD`, `CORE_IGNORE_RESULT(expr)`, `CORE_NORETURN`, `CORE_SECTION(sec)`, `CORE_USED`, `CORE_WEAK`, `CORE_ALIGNED(n)`, `UNUSED(x)`, `ARRAY_SIZE(arr)`.
 
 ## 2. Embedded Reliability Rules (Review & Design)
 
 1. **Bounded Hardware Polling**: Every register/flag wait loop must include a bounded timeout (e.g., `osal_get_tick_ms()` / `osal_port_tick_ms()` or bounded counter) and return `KEEL_ERR_TIMEOUT` on expiry.
 2. **No Post-Init Dynamic Memory or Recursion**: Never call `malloc`/`free` or write recursive functions in firmware runtime paths.
-3. **Mandatory Error Handling**: Functions returning `keel_err_t` marked with `CORE_NODISCARD` must have their return value checked by callers.
+3. **Mandatory Error Handling**: Functions returning `keel_err_t` marked with `CORE_NODISCARD` must have their return value checked by callers (or explicitly discarded via `CORE_IGNORE_RESULT(expr)` on best-effort paths).
 
 ## 3. Running Checks Locally
 
@@ -48,6 +48,9 @@ python3 tools/check.py all
 
 # 3. Full CI gate (all checks, -Werror builds for baremetal & FreeRTOS, ctest)
 python3 tools/check.py ci
+
+# 4. Inspect top-N per-function stack usage from GCC .su files
+python3 tools/check.py stack
 
 # Optional: install git pre-commit hook (checks staged files with clang-format)
 python3 tools/check.py install-hooks

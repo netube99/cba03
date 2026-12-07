@@ -119,13 +119,14 @@ bool bsp_last_fault(bsp_fault_info_t *out_info)
     {
         out_info->type = BSP_FAULT_NONE;
         out_info->pc = 0u;
-        out_info->lr = 0u;
-        out_info->psr = 0u;
+        out_info->ra = 0u;
         out_info->sp = 0u;
-        out_info->cfsr = 0u;
-        out_info->hfsr = 0u;
-        out_info->mmfar = 0u;
-        out_info->bfar = 0u;
+        out_info->status = 0u;
+        out_info->aux[0] = 0u;
+        out_info->aux[1] = 0u;
+        out_info->aux[2] = 0u;
+        out_info->aux[3] = 0u;
+        out_info->aux_desc = NULL;
         out_info->err = KEEL_OK;
     }
     return false;

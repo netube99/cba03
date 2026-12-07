@@ -132,8 +132,7 @@ void foc_params_default_cba03(foc_params_t *params);
 /**
  * @brief Initialize PI controller state.
  */
-void foc_pi_init(foc_pi_t *pi, float kp, float ki, float out_min,
-                 float out_max);
+void foc_pi_init(foc_pi_t *pi, float kp, float ki, float out_min, float out_max);
 
 /**
  * @brief Reset PI integrator to zero.
@@ -148,8 +147,7 @@ float foc_pi_step(foc_pi_t *pi, float error, float dt_s);
 /**
  * @brief Initialize FOC controller with given parameters.
  */
-CORE_NODISCARD keel_err_t foc_ctrl_init(foc_ctrl_t *ctrl,
-                                        const foc_params_t *params);
+CORE_NODISCARD keel_err_t foc_ctrl_init(foc_ctrl_t *ctrl, const foc_params_t *params);
 
 /**
  * @brief Clear latched fault flags (keeps mode IDLE).
@@ -159,8 +157,8 @@ void foc_ctrl_clear_faults(foc_ctrl_t *ctrl);
 /**
  * @brief Request a new operating mode and primary/secondary command setpoints.
  */
-CORE_NODISCARD keel_err_t foc_ctrl_set_mode(foc_ctrl_t *ctrl, foc_mode_t mode,
-                                            float param0, float param1);
+CORE_NODISCARD keel_err_t foc_ctrl_set_mode(foc_ctrl_t *ctrl, foc_mode_t mode, float param0,
+                                            float param1);
 
 /**
  * @brief Execute one 40 kHz fast-loop FOC step.

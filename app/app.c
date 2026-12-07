@@ -1,6 +1,7 @@
 #include "app/app.h"
 #include "app/app_common.h"
 #include "bsp/bsp.h"
+#include "bsp/bsp_motor.h"
 
 #include "core/err.h"
 #include "core/log.h"
@@ -28,8 +29,7 @@ static float g_input_pos_rad = 0.0f;
 static float g_input_vel_rad_s = 0.0f;
 static float g_input_torque_nm = 0.0f;
 
-static void foc_fast_isr_cb(const bsp_motor_sample_t *sample,
-                            bsp_motor_cmd_t *out_cmd)
+static void foc_fast_isr_cb(const bsp_motor_sample_t *sample, bsp_motor_cmd_t *out_cmd)
 {
     const float dt = g_foc.params.dt_fast_s;
     drv_kth7823_update_raw(&g_encoder, sample->enc_raw, dt);
@@ -67,8 +67,7 @@ static void send_canfd(uint8_t cmd_id, const uint8_t data[CANSIMPLE_FRAME_LEN])
     {
         frame.data[i] = data[i];
     }
-    keel_err_t rc = bsp_can_send(&frame);
-    UNUSED(rc);
+    CORE_IGNORE_RESULT(bsp_can_send(&frame));
 }
 
 static void send_heartbeat(void)
@@ -184,30 +183,25 @@ static void send_torques(void)
 
 static void apply_closed_loop_mode_locked(void)
 {
-    keel_err_t rc = KEEL_OK;
     if (g_ctrl_mode == CANSIMPLE_CTRL_TORQUE)
     {
         float sign = (g_foc.params.enc_dir < 0) ? -1.0f : 1.0f;
         float iq_cmd = sign * (g_input_torque_nm / APP_ROTOR_KT_NM_PER_A);
-        rc = foc_ctrl_set_mode(&g_foc, FOC_MODE_CURRENT, iq_cmd, 0.0f);
+        CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_CURRENT, iq_cmd, 0.0f));
     }
     else if (g_ctrl_mode == CANSIMPLE_CTRL_POSITION)
     {
-        rc =
-            foc_ctrl_set_mode(&g_foc, FOC_MODE_POSITION, g_input_pos_rad, 0.0f);
+        CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_POSITION, g_input_pos_rad, 0.0f));
     }
     else
     {
-        rc = foc_ctrl_set_mode(&g_foc, FOC_MODE_VELOCITY, g_input_vel_rad_s,
-                               0.0f);
+        CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_VELOCITY, g_input_vel_rad_s, 0.0f));
     }
-    UNUSED(rc);
 }
 
 static bool is_closed_loop_locked(void)
 {
-    return (g_foc.mode == FOC_MODE_CURRENT) ||
-           (g_foc.mode == FOC_MODE_VELOCITY) ||
+    return (g_foc.mode == FOC_MODE_CURRENT) || (g_foc.mode == FOC_MODE_VELOCITY) ||
            (g_foc.mode == FOC_MODE_POSITION);
 }
 
@@ -217,8 +211,8 @@ static void handle_can_rx(void)
     while (bsp_can_recv(&frame))
     {
         cansimple_rx_t rx = {0};
-        if (cansimple_decode_rx(CANSIMPLE_DEFAULT_NODE_ID, frame.id, frame.data,
-                                frame.len, frame.is_rtr, &rx) != KEEL_OK)
+        if (cansimple_decode_rx(CANSIMPLE_DEFAULT_NODE_ID, frame.id, frame.data, frame.len,
+                                frame.is_rtr, &rx) != KEEL_OK)
         {
             continue;
         }
@@ -250,11 +244,10 @@ static void handle_can_rx(void)
         }
 
         uint32_t irq_state = osal_irq_save();
-        keel_err_t rc = KEEL_OK;
         switch (rx.cmd_id)
         {
         case CANSIMPLE_CMD_ESTOP:
-            rc = foc_ctrl_set_mode(&g_foc, FOC_MODE_IDLE, 0.0f, 0.0f);
+            CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_IDLE, 0.0f, 0.0f));
             break;
 
         case CANSIMPLE_CMD_CLEAR_ERRORS:
@@ -264,12 +257,12 @@ static void handle_can_rx(void)
         case CANSIMPLE_CMD_SET_AXIS_STATE:
             if (rx.u32_a == CANSIMPLE_STATE_IDLE)
             {
-                rc = foc_ctrl_set_mode(&g_foc, FOC_MODE_IDLE, 0.0f, 0.0f);
+                CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_IDLE, 0.0f, 0.0f));
             }
             else if ((rx.u32_a == CANSIMPLE_STATE_FULL_CALIBRATION_SEQUENCE) ||
                      (rx.u32_a == CANSIMPLE_STATE_ENCODER_OFFSET_CALIBRATION))
             {
-                rc = foc_ctrl_set_mode(&g_foc, FOC_MODE_ALIGN, 0.0f, 0.0f);
+                CORE_IGNORE_RESULT(foc_ctrl_set_mode(&g_foc, FOC_MODE_ALIGN, 0.0f, 0.0f));
             }
             else if (rx.u32_a == CANSIMPLE_STATE_CLOSED_LOOP_CONTROL)
             {
@@ -283,8 +276,7 @@ static void handle_can_rx(void)
             break;
 
         case CANSIMPLE_CMD_SET_CONTROLLER_MODE:
-            if ((rx.u32_a == CANSIMPLE_CTRL_TORQUE) ||
-                (rx.u32_a == CANSIMPLE_CTRL_VELOCITY) ||
+            if ((rx.u32_a == CANSIMPLE_CTRL_TORQUE) || (rx.u32_a == CANSIMPLE_CTRL_VELOCITY) ||
                 (rx.u32_a == CANSIMPLE_CTRL_POSITION))
             {
                 g_ctrl_mode = rx.u32_a;
@@ -297,8 +289,7 @@ static void handle_can_rx(void)
 
         case CANSIMPLE_CMD_SET_INPUT_POS:
             g_input_pos_rad = rx.f32_a * FOC_TWO_PI;
-            if (is_closed_loop_locked() &&
-                (g_ctrl_mode == CANSIMPLE_CTRL_POSITION))
+            if (is_closed_loop_locked() && (g_ctrl_mode == CANSIMPLE_CTRL_POSITION))
             {
                 apply_closed_loop_mode_locked();
             }
@@ -306,8 +297,7 @@ static void handle_can_rx(void)
 
         case CANSIMPLE_CMD_SET_INPUT_VEL:
             g_input_vel_rad_s = rx.f32_a * FOC_TWO_PI;
-            if (is_closed_loop_locked() &&
-                (g_ctrl_mode == CANSIMPLE_CTRL_VELOCITY))
+            if (is_closed_loop_locked() && (g_ctrl_mode == CANSIMPLE_CTRL_VELOCITY))
             {
                 apply_closed_loop_mode_locked();
             }
@@ -315,16 +305,14 @@ static void handle_can_rx(void)
 
         case CANSIMPLE_CMD_SET_INPUT_TORQUE:
             g_input_torque_nm = rx.f32_a;
-            if (is_closed_loop_locked() &&
-                (g_ctrl_mode == CANSIMPLE_CTRL_TORQUE))
+            if (is_closed_loop_locked() && (g_ctrl_mode == CANSIMPLE_CTRL_TORQUE))
             {
                 apply_closed_loop_mode_locked();
             }
             break;
 
         case CANSIMPLE_CMD_SET_LIMITS:
-            g_foc.params.vel_limit_rad_s =
-                foc_clampf(rx.f32_a * FOC_TWO_PI, 1.0f, 220.0f);
+            g_foc.params.vel_limit_rad_s = foc_clampf(rx.f32_a * FOC_TWO_PI, 1.0f, 220.0f);
             g_foc.params.i_limit_a = foc_clampf(rx.f32_b, 0.5f, 6.0f);
             g_foc.pi_vel.out_min = -g_foc.params.i_limit_a;
             g_foc.pi_vel.out_max = g_foc.params.i_limit_a;
@@ -333,7 +321,6 @@ static void handle_can_rx(void)
         default:
             break;
         }
-        UNUSED(rc);
         osal_irq_restore(irq_state);
     }
 }
@@ -367,8 +354,7 @@ int app_run(uint32_t max_cycles)
     }
 
     drv_led_t *hb_led = bsp_heartbeat_led();
-    uint32_t period_ms =
-        (max_cycles == 0u) ? APP_LOOP_PERIOD_MS : APP_SIM_PERIOD_MS;
+    uint32_t period_ms = (max_cycles == 0u) ? APP_LOOP_PERIOD_MS : APP_SIM_PERIOD_MS;
     LOG_I(APP_TAG, "[Stage 4] CBA03 FOC CANSimple FD active (period=%lu ms)",
           (unsigned long)period_ms);
 
@@ -395,15 +381,13 @@ int app_run(uint32_t max_cycles)
 
         if ((hb_led != NULL) && ((cycle % 50u) == 0u))
         {
-            keel_err_t led_rc = drv_led_toggle(hb_led);
-            UNUSED(led_rc);
+            CORE_IGNORE_RESULT(drv_led_toggle(hb_led));
         }
 
         osal_delay_until(&last_wake_ms, period_ms);
     }
 
     bsp_motor_stop();
-    LOG_I(APP_TAG, "Completed %lu cycles, exiting cleanly",
-          (unsigned long)cycle);
+    LOG_I(APP_TAG, "Completed %lu cycles, exiting cleanly", (unsigned long)cycle);
     return 0;
 }

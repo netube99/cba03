@@ -27,15 +27,14 @@ CORE_NORETURN void bsp_fatal(keel_err_t err)
 }
 #endif
 
-#define TEST_ASSERT(cond)                                                    \
-    do                                                                       \
-    {                                                                        \
-        if (!(cond))                                                         \
-        {                                                                    \
-            (void)fprintf(stderr, "TEST_ASSERT failed: %s (%s:%d)\n", #cond, \
-                          __FILE__, __LINE__);                               \
-            abort();                                                         \
-        }                                                                    \
+#define TEST_ASSERT(cond)                                                                         \
+    do                                                                                            \
+    {                                                                                             \
+        if (!(cond))                                                                              \
+        {                                                                                         \
+            (void)fprintf(stderr, "TEST_ASSERT failed: %s (%s:%d)\n", #cond, __FILE__, __LINE__); \
+            abort();                                                                              \
+        }                                                                                         \
     } while (0)
 
 typedef struct
@@ -120,8 +119,7 @@ static void test_wfi_sim_isr(bool irq_was_masked, void *ctx)
     {
         host_time_advance_ms(st->step_ms);
     }
-    if ((st->sem != NULL) && (st->give_on_call > 0u) &&
-        (st->wfi_calls == st->give_on_call))
+    if ((st->sem != NULL) && (st->give_on_call > 0u) && (st->wfi_calls == st->give_on_call))
     {
         TEST_ASSERT(osal_sem_give_from_isr(st->sem) == KEEL_OK);
     }
@@ -134,19 +132,16 @@ static void test_err_str(void)
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_INVALID_ARG), "INVALID_ARG") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_TIMEOUT), "TIMEOUT") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_BUSY), "BUSY") == 0);
-    TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_NOT_SUPPORTED), "NOT_SUPPORTED") ==
-                0);
+    TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_NOT_SUPPORTED), "NOT_SUPPORTED") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_NOT_INIT), "NOT_INIT") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_NO_MEM), "NO_MEM") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_NOT_FOUND), "NOT_FOUND") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_EMPTY), "EMPTY") == 0);
-    TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_BUFFER_TOO_SMALL),
-                       "BUFFER_TOO_SMALL") == 0);
+    TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_BUFFER_TOO_SMALL), "BUFFER_TOO_SMALL") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_IO), "IO") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_CRC), "CRC") == 0);
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_STATE), "STATE") == 0);
-    TEST_ASSERT(
-        strcmp(keel_err_str(KEEL_ERR_ALREADY_EXISTS), "ALREADY_EXISTS") == 0);
+    TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_ALREADY_EXISTS), "ALREADY_EXISTS") == 0);
 }
 
 static void test_fw_info(void)
@@ -161,9 +156,8 @@ static void test_fw_info(void)
     TEST_ASSERT(strlen(info->board) > 0u);
     TEST_ASSERT(strlen(info->git_hash) > 0u);
     time_len = strlen(info->build_time);
-    TEST_ASSERT((time_len > 0u) &&
-                ((info->build_time[time_len - 1u] == 'Z') ||
-                 (strcmp(info->build_time, "unknown") == 0)));
+    TEST_ASSERT((time_len > 0u) && ((info->build_time[time_len - 1u] == 'Z') ||
+                                    (strcmp(info->build_time, "unknown") == 0)));
 }
 
 static void test_log(void)
@@ -185,24 +179,18 @@ static void test_log(void)
 
     /* Verify standard & extended C17 specifiers (%zu, %lld, %.4s, %-5s, INT_MIN)
      * do not misalign subsequent varargs */
-    LOG_W("t", "z=%zu ll=%lld s=%.4s %-5s tail=%d", (size_t)1234u,
-          -9876543210LL, "abcdef", "hi", 77);
+    LOG_W("t", "z=%zu ll=%lld s=%.4s %-5s tail=%d", (size_t)1234u, -9876543210LL, "abcdef", "hi",
+          77);
     TEST_ASSERT(cap.calls == 1u);
-    TEST_ASSERT(
-        strstr(
-            cap.buf,
-            "[    42][W][t] z=1234 ll=-9876543210 s=abcd hi    tail=77\r\n") !=
-        NULL);
+    TEST_ASSERT(strstr(cap.buf, "[    42][W][t] z=1234 ll=-9876543210 s=abcd hi    tail=77\r\n") !=
+                NULL);
 
     {
         const char *volatile null_str = NULL;
         memset(&cap, 0, sizeof(cap));
-        LOG_E("t", "min=%d null=%s hex=0x%08lx %%", INT_MIN, null_str,
-              0x12ABul);
+        LOG_E("t", "min=%d null=%s hex=0x%08lx %%", INT_MIN, null_str, 0x12ABul);
         TEST_ASSERT(cap.calls == 1u);
-        TEST_ASSERT(
-            strstr(cap.buf,
-                   "min=-2147483648 null=(null) hex=0x000012ab %\r\n") != NULL);
+        TEST_ASSERT(strstr(cap.buf, "min=-2147483648 null=(null) hex=0x000012ab %\r\n") != NULL);
     }
 
     /* Truncation check at lean default 128-byte line buffer */
@@ -220,13 +208,11 @@ static void test_log(void)
     memset(&cap, 0, sizeof(cap));
     log_set_lock(test_log_lock_fn, test_log_unlock_fn, &lock_st);
     LOG_E("lk", "ok");
-    TEST_ASSERT((cap.calls == 1u) && (lock_st.lock_calls == 1u) &&
-                (lock_st.unlock_calls == 1u));
+    TEST_ASSERT((cap.calls == 1u) && (lock_st.lock_calls == 1u) && (lock_st.unlock_calls == 1u));
 
     lock_st.allow = false;
     LOG_E("lk", "dropped");
-    TEST_ASSERT((cap.calls == 1u) && (lock_st.lock_calls == 2u) &&
-                (lock_st.unlock_calls == 1u));
+    TEST_ASSERT((cap.calls == 1u) && (lock_st.lock_calls == 2u) && (lock_st.unlock_calls == 1u));
 
     log_enter_panic_mode(test_log_sink, &panic_cap);
     LOG_E("panic", "bypass_lock");
@@ -248,10 +234,8 @@ static void test_ringbuf(void)
     const uint8_t *rptr = NULL;
     size_t span = 0u;
 
-    TEST_ASSERT(ringbuf_init(NULL, storage, sizeof(storage)) ==
-                KEEL_ERR_INVALID_ARG);
-    TEST_ASSERT(ringbuf_init(&rb, NULL, sizeof(storage)) ==
-                KEEL_ERR_INVALID_ARG);
+    TEST_ASSERT(ringbuf_init(NULL, storage, sizeof(storage)) == KEEL_ERR_INVALID_ARG);
+    TEST_ASSERT(ringbuf_init(&rb, NULL, sizeof(storage)) == KEEL_ERR_INVALID_ARG);
     TEST_ASSERT(ringbuf_init(&rb, storage, 0u) == KEEL_ERR_INVALID_ARG);
     TEST_ASSERT(ringbuf_init(&rb, storage, 1u) == KEEL_ERR_INVALID_ARG);
     TEST_ASSERT(ringbuf_init(&rb, storage, 6u) == KEEL_ERR_INVALID_ARG);
@@ -299,8 +283,7 @@ static void test_ringbuf(void)
     /* Readable span starts at tail=3 -> [3..8) = 5 bytes */
     span = ringbuf_read_span(&rb, &rptr);
     TEST_ASSERT((span == 5u) && (rptr == &storage[3]));
-    TEST_ASSERT((rptr[0] == 4u) && (rptr[1] == 5u) && (rptr[2] == 0xAAu) &&
-                (rptr[4] == 0xCCu));
+    TEST_ASSERT((rptr[0] == 4u) && (rptr[1] == 5u) && (rptr[2] == 0xAAu) && (rptr[4] == 0xCCu));
     ringbuf_read_consume(&rb, 5u);
     /* Next readable span wraps to [0..1) = 1 byte */
     span = ringbuf_read_span(&rb, &rptr);
@@ -479,14 +462,11 @@ static void test_kv_store(void)
     TEST_ASSERT(kv_store_count(&kv) == 2u);
     TEST_ASSERT(kv_set_u32(&kv, "overflow", 1u) == KEEL_ERR_NO_MEM);
 
-    TEST_ASSERT(kv_get_bytes(&kv, "blob", raw_out, 2u, &raw_len) ==
-                KEEL_ERR_BUFFER_TOO_SMALL);
+    TEST_ASSERT(kv_get_bytes(&kv, "blob", raw_out, 2u, &raw_len) == KEEL_ERR_BUFFER_TOO_SMALL);
     TEST_ASSERT(kv_get_u32(&kv, "blob", &u32_val) == KEEL_ERR_STATE);
     TEST_ASSERT(kv_add_u32(&kv, "blob", 1u, &u32_val) == KEEL_ERR_STATE);
-    TEST_ASSERT(kv_get_bytes(&kv, "blob", raw_out, sizeof(raw_out), &raw_len) ==
-                KEEL_OK);
-    TEST_ASSERT((raw_len == sizeof(raw_in)) && (raw_out[0] == 0x11u) &&
-                (raw_out[2] == 0x33u));
+    TEST_ASSERT(kv_get_bytes(&kv, "blob", raw_out, sizeof(raw_out), &raw_len) == KEEL_OK);
+    TEST_ASSERT((raw_len == sizeof(raw_in)) && (raw_out[0] == 0x11u) && (raw_out[2] == 0x33u));
 
     TEST_ASSERT(kv_delete(&kv, "k1") == KEEL_OK);
     TEST_ASSERT(kv_delete(&kv, "k1") == KEEL_ERR_NOT_FOUND);
@@ -695,25 +675,21 @@ static void test_rtos_concurrency(void)
     TEST_ASSERT(kv_store_init(&g_conc_kv, g_conc_slots, 2u) == KEEL_OK);
     TEST_ASSERT(kv_set_u32(&g_conc_kv, "cnt", 0u) == KEEL_OK);
     TEST_ASSERT(osal_sem_init(&g_conc_done_sem, 0u, 4u) == KEEL_OK);
-    TEST_ASSERT(ringbuf_init(&g_conc_rb, g_conc_rb_storage,
-                             sizeof(g_conc_rb_storage)) == KEEL_OK);
+    TEST_ASSERT(ringbuf_init(&g_conc_rb, g_conc_rb_storage, sizeof(g_conc_rb_storage)) == KEEL_OK);
 
     osal_delay_ms(5u);
     g_pre_sched_tick_ms = osal_get_tick_ms();
     TEST_ASSERT(g_pre_sched_tick_ms >= 5u);
 
-    TEST_ASSERT(xTaskCreateStatic(test_conc_worker, "w1", TEST_CONC_STACK_WORDS,
-                                  NULL, 1u, g_conc_stack1, &g_conc_t1) != NULL);
-    TEST_ASSERT(xTaskCreateStatic(test_conc_worker, "w2", TEST_CONC_STACK_WORDS,
-                                  NULL, 1u, g_conc_stack2, &g_conc_t2) != NULL);
-    TEST_ASSERT(xTaskCreateStatic(
-                    test_conc_rb_producer, "rbp", TEST_CONC_STACK_WORDS, NULL,
-                    1u, g_conc_stack_rb_prod, &g_conc_rb_prod) != NULL);
-    TEST_ASSERT(xTaskCreateStatic(
-                    test_conc_rb_consumer, "rbc", TEST_CONC_STACK_WORDS, NULL,
-                    1u, g_conc_stack_rb_cons, &g_conc_rb_cons) != NULL);
-    TEST_ASSERT(xTaskCreateStatic(test_conc_coordinator, "coord",
-                                  TEST_CONC_STACK_WORDS, NULL, 2u,
+    TEST_ASSERT(xTaskCreateStatic(test_conc_worker, "w1", TEST_CONC_STACK_WORDS, NULL, 1u,
+                                  g_conc_stack1, &g_conc_t1) != NULL);
+    TEST_ASSERT(xTaskCreateStatic(test_conc_worker, "w2", TEST_CONC_STACK_WORDS, NULL, 1u,
+                                  g_conc_stack2, &g_conc_t2) != NULL);
+    TEST_ASSERT(xTaskCreateStatic(test_conc_rb_producer, "rbp", TEST_CONC_STACK_WORDS, NULL, 1u,
+                                  g_conc_stack_rb_prod, &g_conc_rb_prod) != NULL);
+    TEST_ASSERT(xTaskCreateStatic(test_conc_rb_consumer, "rbc", TEST_CONC_STACK_WORDS, NULL, 1u,
+                                  g_conc_stack_rb_cons, &g_conc_rb_cons) != NULL);
+    TEST_ASSERT(xTaskCreateStatic(test_conc_coordinator, "coord", TEST_CONC_STACK_WORDS, NULL, 2u,
                                   g_conc_stack_coord, &g_conc_coord) != NULL);
     vTaskStartScheduler();
 }

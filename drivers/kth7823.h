@@ -46,8 +46,7 @@ typedef struct
  * @param enc            Encoder instance
  * @param vel_lpf_alpha  First-order velocity LPF coefficient in (0, 1]
  */
-CORE_NODISCARD keel_err_t drv_kth7823_init(drv_kth7823_t *enc,
-                                           float vel_lpf_alpha);
+CORE_NODISCARD keel_err_t drv_kth7823_init(drv_kth7823_t *enc, float vel_lpf_alpha);
 
 /**
  * @brief Feed a freshly sampled 16-bit raw count (e.g. from SPI DMA in 40 kHz ISR).
@@ -69,22 +68,19 @@ CORE_NODISCARD keel_err_t drv_kth7823_poll(drv_kth7823_t *enc, float dt_s);
  * @param dir             Encoder electrical direction (+1 or -1)
  * @param zero_offset_rad Mechanical angle corresponding to electrical angle 0 [rad]
  */
-float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs,
-                             int8_t dir, float zero_offset_rad);
+float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs, int8_t dir,
+                             float zero_offset_rad);
 
 /**
  * @brief Compute normalized Vernier phase delta = frac(s - f) in [0, 1).
  */
-float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec,
-                                bool sec_reversed);
+float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec, bool sec_reversed);
 
 /**
  * @brief Solve unambiguous rotor turn count in [-4, +4] from 30:27 Vernier encoders.
  */
-CORE_NODISCARD keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri,
-                                                    uint16_t raw_sec,
-                                                    bool sec_reversed,
-                                                    float zero_delta,
+CORE_NODISCARD keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri, uint16_t raw_sec,
+                                                    bool sec_reversed, float zero_delta,
                                                     int32_t *out_turns);
 
 #ifdef __cplusplus

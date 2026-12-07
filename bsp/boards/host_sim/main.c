@@ -19,8 +19,7 @@ static bool parse_cycles(const char *arg, uint32_t *out_cycles)
 
     errno = 0;
     val = strtoul(arg, &endptr, 10);
-    if ((errno != 0) || (endptr == arg) || (*endptr != '\0') ||
-        (val > (unsigned long)UINT32_MAX))
+    if ((errno != 0) || (endptr == arg) || (*endptr != '\0') || (val > (unsigned long)UINT32_MAX))
     {
         return false;
     }
@@ -39,8 +38,7 @@ int main(int argc, char **argv)
         {
             if (!parse_cycles(&argv[i][9], &cycles))
             {
-                (void)fprintf(stderr, "Invalid --cycles value: %s\n",
-                              &argv[i][9]);
+                (void)fprintf(stderr, "Invalid --cycles value: %s\n", &argv[i][9]);
                 return 1;
             }
         }

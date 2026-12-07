@@ -15,11 +15,9 @@ typedef struct
     uint32_t max_count;
 } baremetal_sem_t;
 
-CORE_STATIC_ASSERT(sizeof(baremetal_mutex_t) <=
-                       sizeof(((osal_mutex_t *)0)->storage),
+CORE_STATIC_ASSERT(sizeof(baremetal_mutex_t) <= sizeof(((osal_mutex_t *)0)->storage),
                    "baremetal_mutex_t exceeds osal_mutex_t storage");
-CORE_STATIC_ASSERT(sizeof(baremetal_sem_t) <=
-                       sizeof(((osal_sem_t *)0)->storage),
+CORE_STATIC_ASSERT(sizeof(baremetal_sem_t) <= sizeof(((osal_sem_t *)0)->storage),
                    "baremetal_sem_t exceeds osal_sem_t storage");
 
 uint32_t osal_irq_save(void)
@@ -117,8 +115,7 @@ void osal_mutex_unlock(osal_mutex_t *mtx)
     bm->locked = 0u;
 }
 
-keel_err_t osal_sem_init(osal_sem_t *sem, uint32_t initial_count,
-                         uint32_t max_count)
+keel_err_t osal_sem_init(osal_sem_t *sem, uint32_t initial_count, uint32_t max_count)
 {
     baremetal_sem_t *bs = NULL;
 
@@ -157,9 +154,8 @@ keel_err_t osal_sem_take(osal_sem_t *sem, uint32_t timeout_ms)
             return KEEL_OK;
         }
 
-        if ((timeout_ms == 0u) ||
-            ((timeout_ms != OSAL_WAIT_FOREVER) &&
-             ((uint32_t)(osal_port_tick_ms() - start_ms) >= timeout_ms)))
+        if ((timeout_ms == 0u) || ((timeout_ms != OSAL_WAIT_FOREVER) &&
+                                   ((uint32_t)(osal_port_tick_ms() - start_ms) >= timeout_ms)))
         {
             osal_irq_restore(irq_state);
             return KEEL_ERR_TIMEOUT;

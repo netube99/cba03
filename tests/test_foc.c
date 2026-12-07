@@ -10,15 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TEST_ASSERT(cond)                                                    \
-    do                                                                       \
-    {                                                                        \
-        if (!(cond))                                                         \
-        {                                                                    \
-            (void)fprintf(stderr, "TEST_ASSERT failed: %s (%s:%d)\n", #cond, \
-                          __FILE__, __LINE__);                               \
-            abort();                                                         \
-        }                                                                    \
+#define TEST_ASSERT(cond)                                                                         \
+    do                                                                                            \
+    {                                                                                             \
+        if (!(cond))                                                                              \
+        {                                                                                         \
+            (void)fprintf(stderr, "TEST_ASSERT failed: %s (%s:%d)\n", #cond, __FILE__, __LINE__); \
+            abort();                                                                              \
+        }                                                                                         \
     } while (0)
 
 #define TEST_NEAR(a, b, tol) TEST_ASSERT(fabsf((a) - (b)) <= (tol))
@@ -122,25 +121,21 @@ static void test_foc_math_kcl_reconstruct(void)
     float ic = 0.0f;
 
     /* All below threshold -> pass-through. */
-    foc_reconstruct_currents(1.0f, -0.4f, -0.6f, 0.5f, 0.6f, 0.4f, 0.85f, &ia,
-                             &ib, &ic);
+    foc_reconstruct_currents(1.0f, -0.4f, -0.6f, 0.5f, 0.6f, 0.4f, 0.85f, &ia, &ib, &ic);
     TEST_NEAR(ia, 1.0f, 1e-6f);
     TEST_NEAR(ib, -0.4f, 1e-6f);
     TEST_NEAR(ic, -0.6f, 1e-6f);
 
     /* Phase A duty > 0.85 -> reconstruct ia = -ib - ic. */
-    foc_reconstruct_currents(99.0f, -0.4f, -0.6f, 0.90f, 0.4f, 0.3f, 0.85f, &ia,
-                             &ib, &ic);
+    foc_reconstruct_currents(99.0f, -0.4f, -0.6f, 0.90f, 0.4f, 0.3f, 0.85f, &ia, &ib, &ic);
     TEST_NEAR(ia, 1.0f, 1e-6f);
 
     /* Phase B duty > 0.85 -> reconstruct ib = -ia - ic. */
-    foc_reconstruct_currents(1.2f, 99.0f, -0.5f, 0.3f, 0.91f, 0.4f, 0.85f, &ia,
-                             &ib, &ic);
+    foc_reconstruct_currents(1.2f, 99.0f, -0.5f, 0.3f, 0.91f, 0.4f, 0.85f, &ia, &ib, &ic);
     TEST_NEAR(ib, -0.7f, 1e-6f);
 
     /* Phase C duty > 0.85 -> reconstruct ic = -ia - ib. */
-    foc_reconstruct_currents(1.2f, -0.5f, 99.0f, 0.3f, 0.4f, 0.92f, 0.85f, &ia,
-                             &ib, &ic);
+    foc_reconstruct_currents(1.2f, -0.5f, 99.0f, 0.3f, 0.4f, 0.92f, 0.85f, &ia, &ib, &ic);
     TEST_NEAR(ic, -0.7f, 1e-6f);
 }
 
@@ -200,14 +195,12 @@ static void test_kth7823_driver(void)
         uint16_t r_p = (uint16_t)(f * DRV_KTH7823_CPR);
         uint16_t r_s = (uint16_t)((1.0f - s_rev) * DRV_KTH7823_CPR);
         int32_t solved = 99;
-        TEST_ASSERT(drv_kth7823_vernier_turns(r_p, r_s, true, zero_d,
-                                              &solved) == KEEL_OK);
+        TEST_ASSERT(drv_kth7823_vernier_turns(r_p, r_s, true, zero_d, &solved) == KEEL_OK);
         TEST_ASSERT(solved == turn);
     }
 
     int32_t bad = 0;
-    TEST_ASSERT(drv_kth7823_vernier_turns(1000u, 0xFFFFu, true, zero_d, &bad) ==
-                KEEL_ERR_IO);
+    TEST_ASSERT(drv_kth7823_vernier_turns(1000u, 0xFFFFu, true, zero_d, &bad) == KEEL_ERR_IO);
 }
 
 static void test_foc_pi_and_faults(void)
@@ -273,27 +266,22 @@ static void test_foc_closed_loop_plant_sim(void)
     TEST_ASSERT(foc_ctrl_init(&ctrl, &params) == KEEL_OK);
 
     /* 1. Test automatic alignment + direction + pole_pairs detection. */
-    ctrl.params.pole_pairs =
-        10u; /* Wrong initial value; align must recover 14 */
-    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_ALIGN, 0.0f, 0.0f) ==
-                KEEL_OK);
+    ctrl.params.pole_pairs = 10u; /* Wrong initial value; align must recover 14 */
+    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_ALIGN, 0.0f, 0.0f) == KEEL_OK);
     float mech_pos = true_zero_offset;
     float prev_te = 0.0f;
     float unwrapped_te = 0.0f;
     for (uint32_t k = 0u; k < 70000u; k++)
     {
         /* Simulate rotor following applied electrical angle vector. */
-        float v_alpha =
-            (ctrl.prev_da - (0.5f * (ctrl.prev_db + ctrl.prev_dc))) * v_bus *
-            0.6667f;
+        float v_alpha = (ctrl.prev_da - (0.5f * (ctrl.prev_db + ctrl.prev_dc))) * v_bus * 0.6667f;
         float v_beta = (ctrl.prev_db - ctrl.prev_dc) * v_bus * FOC_INV_SQRT3;
         if ((v_alpha * v_alpha + v_beta * v_beta) > 1e-4f)
         {
             float target_e = atan2f(v_beta, v_alpha);
             unwrapped_te += foc_wrap_pi(target_e - prev_te);
             prev_te = target_e;
-            mech_pos = true_zero_offset +
-                       ((float)true_enc_dir * (unwrapped_te / 14.0f));
+            mech_pos = true_zero_offset + ((float)true_enc_dir * (unwrapped_te / 14.0f));
         }
         foc_meas_t m = {
             .ia_raw = 0.0f,
@@ -322,12 +310,10 @@ static void test_foc_closed_loop_plant_sim(void)
     float omega = 0.0f;
     mech_pos = true_zero_offset;
 
-    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_VELOCITY, 5.0f, 0.0f) ==
-                KEEL_OK);
+    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_VELOCITY, 5.0f, 0.0f) == KEEL_OK);
     for (uint32_t k = 0u; k < 20000u; k++) /* 0.5 s */
     {
-        float theta_e = foc_wrap_2pi((float)true_enc_dir * 14.0f *
-                                     (mech_pos - true_zero_offset));
+        float theta_e = foc_wrap_2pi((float)true_enc_dir * 14.0f * (mech_pos - true_zero_offset));
         float s = 0.0f;
         float c = 0.0f;
         foc_sincos(theta_e, &s, &c);
@@ -375,12 +361,10 @@ static void test_foc_closed_loop_plant_sim(void)
 
     /* 3. Test closed-loop position control (target = mech_pos + 1.0 rad). */
     float pos_target = mech_pos + 1.0f;
-    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_POSITION, pos_target, 0.0f) ==
-                KEEL_OK);
+    TEST_ASSERT(foc_ctrl_set_mode(&ctrl, FOC_MODE_POSITION, pos_target, 0.0f) == KEEL_OK);
     for (uint32_t k = 0u; k < 40000u; k++) /* 1.0 s */
     {
-        float theta_e = foc_wrap_2pi((float)true_enc_dir * 14.0f *
-                                     (mech_pos - true_zero_offset));
+        float theta_e = foc_wrap_2pi((float)true_enc_dir * 14.0f * (mech_pos - true_zero_offset));
         float s = 0.0f;
         float c = 0.0f;
         foc_sincos(theta_e, &s, &c);
@@ -431,8 +415,7 @@ static void test_can_proto(void)
 
     /* Wrong node_id rejected with NOT_FOUND. */
     uint32_t wrong_id = CANSIMPLE_MAKE_ID(3u, CANSIMPLE_CMD_ESTOP);
-    TEST_ASSERT(cansimple_decode_rx(0u, wrong_id, buf, 0u, false, &rx) ==
-                KEEL_ERR_NOT_FOUND);
+    TEST_ASSERT(cansimple_decode_rx(0u, wrong_id, buf, 0u, false, &rx) == KEEL_ERR_NOT_FOUND);
 
     /* Set_Axis_State (0x07) decode + short-frame rejection. */
     uint32_t id_state = CANSIMPLE_MAKE_ID(0u, CANSIMPLE_CMD_SET_AXIS_STATE);
@@ -440,10 +423,8 @@ static void test_can_proto(void)
     buf[1] = 0u;
     buf[2] = 0u;
     buf[3] = 0u;
-    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 2u, false, &rx) ==
-                KEEL_ERR_INVALID_ARG);
-    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 4u, false, &rx) ==
-                KEEL_OK);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 2u, false, &rx) == KEEL_ERR_INVALID_ARG);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_state, buf, 4u, false, &rx) == KEEL_OK);
     TEST_ASSERT(rx.cmd_id == CANSIMPLE_CMD_SET_AXIS_STATE);
     TEST_ASSERT(rx.u32_a == CANSIMPLE_STATE_CLOSED_LOOP_CONTROL);
 
@@ -453,8 +434,7 @@ static void test_can_proto(void)
     uint32_t im = CANSIMPLE_INPUT_PASSTHROUGH;
     memcpy(&buf[0], &cm, 4u);
     memcpy(&buf[4], &im, 4u);
-    TEST_ASSERT(cansimple_decode_rx(0u, id_mode, buf, 8u, false, &rx) ==
-                KEEL_OK);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_mode, buf, 8u, false, &rx) == KEEL_OK);
     TEST_ASSERT(rx.u32_a == CANSIMPLE_CTRL_POSITION);
     TEST_ASSERT(rx.u32_b == CANSIMPLE_INPUT_PASSTHROUGH);
 
@@ -466,8 +446,7 @@ static void test_can_proto(void)
     memcpy(&buf[0], &pos_turns, 4u);
     memcpy(&buf[4], &vel_ff, 2u);
     memcpy(&buf[6], &trq_ff, 2u);
-    TEST_ASSERT(cansimple_decode_rx(0u, id_pos, buf, 8u, false, &rx) ==
-                KEEL_OK);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_pos, buf, 8u, false, &rx) == KEEL_OK);
     TEST_NEAR(rx.f32_a, 1.25f, 1e-6f);
     TEST_NEAR(rx.f32_b, -0.50f, 1e-4f);
     TEST_NEAR(rx.f32_c, 0.25f, 1e-4f);
@@ -478,8 +457,7 @@ static void test_can_proto(void)
     float trq_ff_f = 0.12f;
     memcpy(&buf[0], &vel_turns, 4u);
     memcpy(&buf[4], &trq_ff_f, 4u);
-    TEST_ASSERT(cansimple_decode_rx(0u, id_vel, buf, 8u, false, &rx) ==
-                KEEL_OK);
+    TEST_ASSERT(cansimple_decode_rx(0u, id_vel, buf, 8u, false, &rx) == KEEL_OK);
     TEST_NEAR(rx.f32_a, -2.5f, 1e-6f);
     TEST_NEAR(rx.f32_b, 0.12f, 1e-6f);
 
@@ -508,8 +486,7 @@ static void test_can_proto(void)
     TEST_ASSERT(cansimple_encode_iq(&iq, buf) == KEEL_OK);
     cansimple_bus_vi_t vi = {.bus_voltage_v = 24.2f, .bus_current_a = 0.3f};
     TEST_ASSERT(cansimple_encode_bus_vi(&vi, buf) == KEEL_OK);
-    cansimple_torques_t trq = {.torque_target_nm = 0.05f,
-                               .torque_estimate_nm = 0.049f};
+    cansimple_torques_t trq = {.torque_target_nm = 0.05f, .torque_estimate_nm = 0.049f};
     TEST_ASSERT(cansimple_encode_torques(&trq, buf) == KEEL_OK);
 }
 

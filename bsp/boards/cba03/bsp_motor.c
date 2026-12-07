@@ -1,4 +1,4 @@
-#include "bsp/bsp.h"
+#include "bsp/bsp_motor.h"
 #include "board_rev_cfg.h"
 #include "core/osal.h"
 
@@ -32,12 +32,10 @@ static volatile bool g_cal_done = false;
 
 static void init_spi1_encoder(void)
 {
-    RCC_EnableAPB2PeriphClk(RCC_APB2_PERIPH_AFIO | RCC_APB2_PERIPH_SPI1,
-                            ENABLE);
+    RCC_EnableAPB2PeriphClk(RCC_APB2_PERIPH_AFIO | RCC_APB2_PERIPH_SPI1, ENABLE);
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_DMA2, ENABLE);
-    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB |
-                                RCC_AHB_PERIPHEN_GPIOD,
-                            ENABLE);
+    RCC_EnableAHB1PeriphClk(
+        RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB | RCC_AHB_PERIPHEN_GPIOD, ENABLE);
 
     /* Free PA15, PB3, PB4 from JTAG while preserving SWD (PA13/PA14). */
     GPIO_ConfigPinRemap(GPIOA_PORT_SOURCE, GPIO_PIN_SOURCE0, GPIO_RMP_SWJ_SWD);
@@ -142,8 +140,7 @@ static void init_pga(void)
     /* PA1..PA6 = PGA1/2/3 differential shunt inputs. */
     GPIO_InitType gpio = {0};
     GPIO_InitStruct(&gpio);
-    gpio.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 | GPIO_PIN_4 | GPIO_PIN_5 |
-               GPIO_PIN_6;
+    gpio.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 | GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6;
     gpio.GPIO_Mode = GPIO_MODE_ANALOG;
     GPIO_InitPeripheral(GPIOA, &gpio);
 
@@ -190,8 +187,7 @@ static void calibrate_adc(ADC_Module *adc, bool do_single, bool do_diff)
         ADC_CalibrationOperation(adc, ADC_CALIBRATION_SINGLE_MODE);
         for (uint32_t g = 0u; g < MOTOR_POLL_LIMIT; g++)
         {
-            if (ADC_GetCalibrationStatus(adc, ADC_CALIBRATION_SINGLE_MODE) ==
-                RESET)
+            if (ADC_GetCalibrationStatus(adc, ADC_CALIBRATION_SINGLE_MODE) == RESET)
             {
                 break;
             }
@@ -203,8 +199,7 @@ static void calibrate_adc(ADC_Module *adc, bool do_single, bool do_diff)
         ADC_CalibrationOperation(adc, ADC_CALIBRATION_DIFF_MODE);
         for (uint32_t g = 0u; g < MOTOR_POLL_LIMIT; g++)
         {
-            if (ADC_GetCalibrationStatus(adc, ADC_CALIBRATION_DIFF_MODE) ==
-                RESET)
+            if (ADC_GetCalibrationStatus(adc, ADC_CALIBRATION_DIFF_MODE) == RESET)
             {
                 break;
             }
@@ -215,8 +210,8 @@ static void calibrate_adc(ADC_Module *adc, bool do_single, bool do_diff)
 static void init_adc_and_vbus_dma(void)
 {
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_DMA1, ENABLE);
-    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_ADC1 | RCC_AHB_PERIPHEN_ADC2 |
-                                RCC_AHB_PERIPHEN_ADC3 | RCC_AHB_PERIPHEN_GPIOE,
+    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_ADC1 | RCC_AHB_PERIPHEN_ADC2 | RCC_AHB_PERIPHEN_ADC3 |
+                                RCC_AHB_PERIPHEN_GPIOE,
                             ENABLE);
 
     /* ADC clock = AHB (240 MHz) / 8 = 30 MHz; 1M calibration clock = HSE (24 MHz) / 24. */
@@ -270,10 +265,8 @@ static void init_adc_and_vbus_dma(void)
         ADC_EnableCH1PositiveEndConnetPGA_P(adcs[i], ENABLE);
         ADC_EnableCH1NegtiveEndConnetPGA_N(adcs[i], ENABLE);
         ADC_ConfigInjectedSequencerLength(adcs[i], 1u);
-        ADC_ConfigInjectedChannel(adcs[i], ADC_CH_1, 1u,
-                                  ADC_SAMP_TIME_CYCLES_7_5);
-        ADC_ConfigExternalTrigInjectedConv(adcs[i],
-                                           ADC_EXT_TRIG_INJ_CONV_SOFTWARE);
+        ADC_ConfigInjectedChannel(adcs[i], ADC_CH_1, 1u, ADC_SAMP_TIME_CYCLES_7_5);
+        ADC_ConfigExternalTrigInjectedConv(adcs[i], ADC_EXT_TRIG_INJ_CONV_SOFTWARE);
     }
 
     /* ADC3 regular rank 1 = VBUS (PE7, single-ended). */
@@ -288,8 +281,7 @@ static void init_adc_and_vbus_dma(void)
     /* Restore ATIM1_TRGO hardware triggers after calibration! */
     for (uint32_t i = 0u; i < 3u; i++)
     {
-        ADC_ConfigExternalTrigInjectedConv(adcs[i],
-                                           ADC_EXT_TRIG_INJ_CONV_ATIM1_TRGO);
+        ADC_ConfigExternalTrigInjectedConv(adcs[i], ADC_EXT_TRIG_INJ_CONV_ATIM1_TRGO);
     }
     ADC_ConfigExternalTrigRegularConv(ADC3, ADC_EXT_TRIG_REG_CONV_ATIM1_TRGO);
 }
@@ -298,8 +290,7 @@ static void init_atim1_pwm(void)
 {
     RCC_ConfigATimClk(RCC_ATIM_CLKSRC_SYSCLK);
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_ATIM1, ENABLE);
-    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB,
-                            ENABLE);
+    RCC_EnableAHB1PeriphClk(RCC_AHB_PERIPHEN_GPIOA | RCC_AHB_PERIPHEN_GPIOB, ENABLE);
 
     /* Configure ATIM1 registers with outputs disabled before switching GPIO AF. */
     TIM_TimeBaseInitType tb = {0};
@@ -462,9 +453,8 @@ keel_err_t bsp_motor_read_sec_encoder(uint16_t *out_raw)
     return KEEL_OK;
 }
 
-/* Reason: CMSIS fixed vector name for 40 kHz FOC control loop */
-void ATIM1_UP_IRQHandler(void); /* NOLINT(readability-identifier-naming) */
-void ATIM1_UP_IRQHandler(void)  /* NOLINT(readability-identifier-naming) */
+void ATIM1_UP_IRQHandler(void);
+void ATIM1_UP_IRQHandler(void)
 {
     ATIM1->STS = (uint32_t)(~TIM_INT_UPDATE);
     g_isr_count++;

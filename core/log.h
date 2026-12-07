@@ -46,7 +46,7 @@ void log_set_lock(log_lock_fn_t lock_fn, log_unlock_fn_t unlock_fn, void *ctx);
  * @brief Switch logging into lockless panic mode for fatal/assert paths.
  *
  * Clears any registered lock callbacks to prevent deadlocks inside ISRs or
- * critical sections, optionally replaces the sink with a SysTick-free
+ * critical sections, optionally replaces the sink with a tick-ISR-free
  * emergency writer (pass NULL to keep current sink), and ensures ERROR logs
  * are not filtered out.
  */

@@ -86,8 +86,7 @@ static void buf_pad(log_buf_t *out, char ch, size_t count)
     }
 }
 
-static void buf_puts_spec(log_buf_t *out, const char *str,
-                          const log_fmt_spec_t *spec)
+static void buf_puts_spec(log_buf_t *out, const char *str, const log_fmt_spec_t *spec)
 {
     const char *p = (str != NULL) ? str : "(null)";
     size_t len = 0u;
@@ -102,8 +101,7 @@ static void buf_puts_spec(log_buf_t *out, const char *str,
         len++;
     }
 
-    if ((spec != NULL) && ((spec->flags & LOG_FLAG_LEFT) == 0u) &&
-        ((size_t)spec->width > len))
+    if ((spec != NULL) && ((spec->flags & LOG_FLAG_LEFT) == 0u) && ((size_t)spec->width > len))
     {
         buf_pad(out, ' ', (size_t)spec->width - len);
     }
@@ -111,8 +109,7 @@ static void buf_puts_spec(log_buf_t *out, const char *str,
     {
         buf_putc(out, p[i]);
     }
-    if ((spec != NULL) && ((spec->flags & LOG_FLAG_LEFT) != 0u) &&
-        ((size_t)spec->width > len))
+    if ((spec != NULL) && ((spec->flags & LOG_FLAG_LEFT) != 0u) && ((size_t)spec->width > len))
     {
         buf_pad(out, ' ', (size_t)spec->width - len);
     }
@@ -123,8 +120,8 @@ static void buf_puts(log_buf_t *out, const char *str)
     buf_puts_spec(out, str, NULL);
 }
 
-static void buf_put_u64(log_buf_t *out, uint64_t val, unsigned int base,
-                        bool upper, const log_fmt_spec_t *spec, char sign_ch)
+static void buf_put_u64(log_buf_t *out, uint64_t val, unsigned int base, bool upper,
+                        const log_fmt_spec_t *spec, char sign_ch)
 {
     char digits[24];
     size_t len = 0u;
@@ -311,8 +308,7 @@ static void log_vformat(log_buf_t *out, const char *fmt, va_list *args)
             p++;
             while ((*p >= '0') && (*p <= '9'))
             {
-                spec.precision =
-                    (uint16_t)((spec.precision * 10u) + (uint16_t)(*p - '0'));
+                spec.precision = (uint16_t)((spec.precision * 10u) + (uint16_t)(*p - '0'));
                 p++;
             }
         }
@@ -336,21 +332,18 @@ static void log_vformat(log_buf_t *out, const char *fmt, va_list *args)
             buf_put_i64(out, pop_signed_arg(args, len_mod), &spec);
             break;
         case 'u':
-            buf_put_u64(out, pop_unsigned_arg(args, len_mod), 10u, false, &spec,
-                        '\0');
+            buf_put_u64(out, pop_unsigned_arg(args, len_mod), 10u, false, &spec, '\0');
             break;
         case 'x':
         case 'X':
-            buf_put_u64(out, pop_unsigned_arg(args, len_mod), 16u, (*p == 'X'),
-                        &spec, '\0');
+            buf_put_u64(out, pop_unsigned_arg(args, len_mod), 16u, (*p == 'X'), &spec, '\0');
             break;
         case 'p':
         {
-            log_fmt_spec_t ptr_spec = {(uint16_t)(sizeof(uintptr_t) * 2u), 0u,
-                                       LOG_FLAG_ZERO};
+            log_fmt_spec_t ptr_spec = {(uint16_t)(sizeof(uintptr_t) * 2u), 0u, LOG_FLAG_ZERO};
             buf_puts(out, "0x");
-            buf_put_u64(out, (uint64_t)(uintptr_t)va_arg(*args, void *), 16u,
-                        false, &ptr_spec, '\0');
+            buf_put_u64(out, (uint64_t)(uintptr_t)va_arg(*args, void *), 16u, false, &ptr_spec,
+                        '\0');
             break;
         }
         default:

@@ -77,11 +77,12 @@ target_link_libraries(n32h473_sdk PRIVATE keel_arch_flags)
 
 add_library(keel_mcu OBJECT
     ${CMAKE_CURRENT_LIST_DIR}/clock.c
-    ${CMAKE_CURRENT_LIST_DIR}/time.c
     ${CMAKE_CURRENT_LIST_DIR}/uart.c
-    ${CMAKE_CURRENT_LIST_DIR}/osal_port.c
     ${N32H473_CMSIS_DIR}/device/startup/startup_n32h473_gcc.s
 )
+
+include("${CMAKE_SOURCE_DIR}/bsp/mcu/common/cortex_m.cmake")
+keel_mcu_add_cortex_m(TARGET keel_mcu CMSIS_HEADER "n32h47x_48x.h")
 
 target_include_directories(keel_mcu
     PUBLIC

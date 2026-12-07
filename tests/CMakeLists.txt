@@ -15,19 +15,19 @@ target_link_libraries(keel_unit_tests
         keel_core
 )
 
+# Boot-contract test links only app_common.c so adding board-domain bsp_*.h APIs
+# to app/ never forces a third set of stubs here.
 add_executable(keel_app_contract_tests
     test_app_contract.c
+    ${CMAKE_SOURCE_DIR}/app/app_common.c
 )
 
 target_link_libraries(keel_app_contract_tests
     PRIVATE
         project_warnings
         keel_arch_flags
-        keel_app
         keel_mcu
         ${BOARD_RTOS_LIBS}
-        keel_middleware
-        keel_drivers
         keel_core
 )
 

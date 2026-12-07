@@ -112,8 +112,7 @@ size_t kv_store_count(kv_store_t *store)
     return cnt;
 }
 
-keel_err_t kv_set_bytes(kv_store_t *store, const char *key, const void *data,
-                        size_t len)
+keel_err_t kv_set_bytes(kv_store_t *store, const char *key, const void *data, size_t len)
 {
     keel_err_t err = KEEL_OK;
     kv_slot_t *slot = NULL;
@@ -124,8 +123,7 @@ keel_err_t kv_set_bytes(kv_store_t *store, const char *key, const void *data,
         return KEEL_ERR_NOT_INIT;
     }
 
-    if ((!kv_key_is_valid(key)) || (data == NULL) || (len == 0u) ||
-        (len > KV_VAL_MAX_LEN))
+    if ((!kv_key_is_valid(key)) || (data == NULL) || (len == 0u) || (len > KV_VAL_MAX_LEN))
     {
         return KEEL_ERR_INVALID_ARG;
     }
@@ -156,8 +154,8 @@ keel_err_t kv_set_bytes(kv_store_t *store, const char *key, const void *data,
     return kv_finish_unlock(store, KEEL_OK);
 }
 
-keel_err_t kv_get_bytes(kv_store_t *store, const char *key, void *out_data,
-                        size_t max_len, size_t *out_len)
+keel_err_t kv_get_bytes(kv_store_t *store, const char *key, void *out_data, size_t max_len,
+                        size_t *out_len)
 {
     keel_err_t err = KEEL_OK;
     kv_slot_t *slot = NULL;
@@ -229,8 +227,7 @@ keel_err_t kv_get_u32(kv_store_t *store, const char *key, uint32_t *out_value)
     return KEEL_OK;
 }
 
-keel_err_t kv_add_u32(kv_store_t *store, const char *key, uint32_t delta,
-                      uint32_t *out_new_value)
+keel_err_t kv_add_u32(kv_store_t *store, const char *key, uint32_t delta, uint32_t *out_new_value)
 {
     keel_err_t err = KEEL_OK;
     kv_slot_t *slot = NULL;

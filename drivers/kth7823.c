@@ -69,14 +69,12 @@ void drv_kth7823_update_raw(drv_kth7823_t *enc, uint16_t raw, float dt_s)
     enc->prev_raw = raw;
     enc->raw = raw;
     enc->single_turn_rad = (float)raw * KTH7823_RAD_PER_COUNT;
-    enc->mech_angle_rad =
-        ((float)enc->turns * KTH7823_TWO_PI) + enc->single_turn_rad;
+    enc->mech_angle_rad = ((float)enc->turns * KTH7823_TWO_PI) + enc->single_turn_rad;
 
     if (dt_s > 0.0f)
     {
         float inst_vel = ((float)diff * KTH7823_RAD_PER_COUNT) / dt_s;
-        enc->velocity_rad_s +=
-            enc->vel_lpf_alpha * (inst_vel - enc->velocity_rad_s);
+        enc->velocity_rad_s += enc->vel_lpf_alpha * (inst_vel - enc->velocity_rad_s);
     }
 }
 
@@ -100,8 +98,8 @@ keel_err_t drv_kth7823_poll(drv_kth7823_t *enc, float dt_s)
     return KEEL_OK;
 }
 
-float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs,
-                             int8_t dir, float zero_offset_rad)
+float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs, int8_t dir,
+                             float zero_offset_rad)
 {
     if (enc == NULL)
     {
@@ -109,8 +107,7 @@ float drv_kth7823_elec_angle(const drv_kth7823_t *enc, uint8_t pole_pairs,
     }
 
     float sign = (dir < 0) ? -1.0f : 1.0f;
-    float angle =
-        sign * (float)pole_pairs * (enc->single_turn_rad - zero_offset_rad);
+    float angle = sign * (float)pole_pairs * (enc->single_turn_rad - zero_offset_rad);
     float turns = angle * (1.0f / KTH7823_TWO_PI);
     int32_t whole = (int32_t)turns;
     float wrapped = angle - ((float)whole * KTH7823_TWO_PI);
@@ -142,19 +139,16 @@ static float wrap_unit(float x)
     return frac;
 }
 
-float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec,
-                                bool sec_reversed)
+float drv_kth7823_vernier_delta(uint16_t raw_pri, uint16_t raw_sec, bool sec_reversed)
 {
     float f = (float)raw_pri / DRV_KTH7823_CPR;
-    float s_cnt =
-        sec_reversed ? (DRV_KTH7823_CPR - (float)raw_sec) : (float)raw_sec;
+    float s_cnt = sec_reversed ? (DRV_KTH7823_CPR - (float)raw_sec) : (float)raw_sec;
     float s = wrap_unit(s_cnt / DRV_KTH7823_CPR);
     return wrap_unit(s - f);
 }
 
-keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri, uint16_t raw_sec,
-                                     bool sec_reversed, float zero_delta,
-                                     int32_t *out_turns)
+keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri, uint16_t raw_sec, bool sec_reversed,
+                                     float zero_delta, int32_t *out_turns)
 {
     if (out_turns == NULL)
     {
@@ -176,8 +170,7 @@ keel_err_t drv_kth7823_vernier_turns(uint16_t raw_pri, uint16_t raw_sec,
 
     /* Nearest integer turn in [-4, +4]. */
     float turns_f = rel * 9.0f;
-    int32_t turns = (turns_f >= 0.0f) ? (int32_t)(turns_f + 0.5f)
-                                      : (int32_t)(turns_f - 0.5f);
+    int32_t turns = (turns_f >= 0.0f) ? (int32_t)(turns_f + 0.5f) : (int32_t)(turns_f - 0.5f);
     *out_turns = turns;
     return KEEL_OK;
 }

@@ -10,8 +10,7 @@ void core_assert_set_handler(core_assert_handler_t handler)
     g_assert_handler = handler;
 }
 
-CORE_NORETURN void core_assert_fail(const char *file, uint32_t line,
-                                    const char *expr)
+CORE_NORETURN void core_assert_fail(const char *file, uint32_t line, const char *expr)
 {
     if (g_assert_handler != NULL)
     {

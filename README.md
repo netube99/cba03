@@ -22,9 +22,11 @@
 ```text
 app/                应用层：40 kHz FOC 回调与 ODrive CANSimple FD 指令/遥测
 bsp/
-  bsp.h             硬件无关板级与电机/CAN 契约
-  mcu/n32h473/      N32H473 时钟（240 MHz）、SysTick、USART3、OSAL 移植
-  boards/cba03/     CBA03 板级驱动（FDCAN2 FD+BRS、SPI1+DMA2、PGA/ADC+DMA1、ATIM1、HardFault）
+  bsp.h             硬件无关基础板级契约（含 ISA 中性故障结构与急停弱钩子）
+  bsp_motor.h       硬件无关电机与 CAN FD 领域契约
+  mcu/common/       Cortex-M 通用运行时（OSAL、SysTick、HardFault/.noinit、DWT）
+  mcu/n32h473/      N32H473 时钟（240 MHz）与 USART3 移植
+  boards/cba03/     CBA03 板级驱动（FDCAN2 FD+BRS、SPI1+DMA2、PGA/ADC+DMA1、ATIM1）
   boards/host_sim/  宿主机仿真桩
 core/               keel C17 基础原语（types、err、assert、log、ringbuf、osal）
 docs/               架构规范、BARR-C:2018 编码规范与 cba03_cansimple.dbc

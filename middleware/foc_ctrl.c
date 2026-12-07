@@ -5,10 +5,9 @@
 #include <stddef.h>
 
 /* Alignment state machine durations in 40 kHz ticks. */
-#define FOC_ALIGN_HOLD1_TICKS 12000u /* 300 ms: lock rotor to theta_e = 0 */
-#define FOC_ALIGN_SWEEP_TICKS 16000u /* 400 ms: sweep theta_e 0 -> +2*pi */
-#define FOC_ALIGN_HOLDM_TICKS \
-    8000u /* 200 ms: settle at +2*pi, measure p & dir */
+#define FOC_ALIGN_HOLD1_TICKS 12000u  /* 300 ms: lock rotor to theta_e = 0 */
+#define FOC_ALIGN_SWEEP_TICKS 16000u  /* 400 ms: sweep theta_e 0 -> +2*pi */
+#define FOC_ALIGN_HOLDM_TICKS 8000u   /* 200 ms: settle at +2*pi, measure p & dir */
 #define FOC_ALIGN_RETURN_TICKS 16000u /* 400 ms: sweep back +2*pi -> 0 */
 #define FOC_ALIGN_HOLD2_TICKS 12000u  /* 300 ms: settle at 0 and latch offset */
 
@@ -126,8 +125,8 @@ keel_err_t foc_ctrl_init(foc_ctrl_t *ctrl, const foc_params_t *params)
 
     foc_pi_init(&ctrl->pi_id, params->kp_id, params->ki_id, -24.0f, 24.0f);
     foc_pi_init(&ctrl->pi_iq, params->kp_iq, params->ki_iq, -24.0f, 24.0f);
-    foc_pi_init(&ctrl->pi_vel, params->kp_vel, params->ki_vel,
-                -params->i_limit_a, params->i_limit_a);
+    foc_pi_init(&ctrl->pi_vel, params->kp_vel, params->ki_vel, -params->i_limit_a,
+                params->i_limit_a);
 
     ctrl->target_iq = 0.0f;
     ctrl->target_vel = 0.0f;
@@ -158,8 +157,7 @@ void foc_ctrl_clear_faults(foc_ctrl_t *ctrl)
     }
 }
 
-keel_err_t foc_ctrl_set_mode(foc_ctrl_t *ctrl, foc_mode_t mode, float param0,
-                             float param1)
+keel_err_t foc_ctrl_set_mode(foc_ctrl_t *ctrl, foc_mode_t mode, float param0, float param1)
 {
     if (ctrl == NULL)
     {
@@ -204,13 +202,12 @@ keel_err_t foc_ctrl_set_mode(foc_ctrl_t *ctrl, foc_mode_t mode, float param0,
     }
     else if (mode == FOC_MODE_CURRENT)
     {
-        ctrl->target_iq =
-            foc_clampf(param0, -ctrl->params.i_limit_a, ctrl->params.i_limit_a);
+        ctrl->target_iq = foc_clampf(param0, -ctrl->params.i_limit_a, ctrl->params.i_limit_a);
     }
     else if (mode == FOC_MODE_VELOCITY)
     {
-        ctrl->target_vel = foc_clampf(param0, -ctrl->params.vel_limit_rad_s,
-                                      ctrl->params.vel_limit_rad_s);
+        ctrl->target_vel =
+            foc_clampf(param0, -ctrl->params.vel_limit_rad_s, ctrl->params.vel_limit_rad_s);
     }
     else if (mode == FOC_MODE_POSITION)
     {
@@ -234,8 +231,7 @@ static bool foc_check_faults(foc_ctrl_t *ctrl, const foc_meas_t *meas)
     {
         ctrl->fault_mask |= FOC_FAULT_UNDERVOLTAGE;
     }
-    if ((fabsf(ctrl->ia) > ctrl->params.i_fault_a) ||
-        (fabsf(ctrl->ib) > ctrl->params.i_fault_a) ||
+    if ((fabsf(ctrl->ia) > ctrl->params.i_fault_a) || (fabsf(ctrl->ib) > ctrl->params.i_fault_a) ||
         (fabsf(ctrl->ic) > ctrl->params.i_fault_a))
     {
         ctrl->fault_mask |= FOC_FAULT_OVERCURRENT;
@@ -257,8 +253,8 @@ static void foc_limit_voltage_circle(float v_max, float *vd, float *vq)
     }
 }
 
-static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas,
-                           float *out_theta, float *out_vd, float *out_vq)
+static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas, float *out_theta,
+                           float *out_vd, float *out_vq)
 {
     const uint32_t t1 = FOC_ALIGN_HOLD1_TICKS;
     const uint32_t t2 = t1 + FOC_ALIGN_SWEEP_TICKS;
@@ -279,8 +275,7 @@ static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas,
     }
     else if (ctrl->align_ticks < t2)
     {
-        float frac =
-            (float)(ctrl->align_ticks - t1) / (float)FOC_ALIGN_SWEEP_TICKS;
+        float frac = (float)(ctrl->align_ticks - t1) / (float)FOC_ALIGN_SWEEP_TICKS;
         *out_theta = frac * FOC_TWO_PI;
     }
     else if (ctrl->align_ticks < t3)
@@ -303,8 +298,7 @@ static void foc_step_align(foc_ctrl_t *ctrl, const foc_meas_t *meas,
     }
     else if (ctrl->align_ticks < t4)
     {
-        float frac =
-            (float)(ctrl->align_ticks - t3) / (float)FOC_ALIGN_RETURN_TICKS;
+        float frac = (float)(ctrl->align_ticks - t3) / (float)FOC_ALIGN_RETURN_TICKS;
         *out_theta = (1.0f - frac) * FOC_TWO_PI;
     }
     else if (ctrl->align_ticks < t5)
@@ -331,15 +325,13 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
         return;
     }
 
-    foc_reconstruct_currents(meas->ia_raw, meas->ib_raw, meas->ic_raw,
-                             ctrl->prev_da, ctrl->prev_db, ctrl->prev_dc,
-                             ctrl->params.max_sample_duty, &ctrl->ia, &ctrl->ib,
+    foc_reconstruct_currents(meas->ia_raw, meas->ib_raw, meas->ic_raw, ctrl->prev_da, ctrl->prev_db,
+                             ctrl->prev_dc, ctrl->params.max_sample_duty, &ctrl->ia, &ctrl->ib,
                              &ctrl->ic);
 
     float sign = (ctrl->params.enc_dir < 0) ? -1.0f : 1.0f;
-    ctrl->elec_angle_rad =
-        foc_wrap_2pi(sign * (float)ctrl->params.pole_pairs *
-                     (meas->single_turn_rad - ctrl->params.zero_offset_rad));
+    ctrl->elec_angle_rad = foc_wrap_2pi(sign * (float)ctrl->params.pole_pairs *
+                                        (meas->single_turn_rad - ctrl->params.zero_offset_rad));
 
     float sin_t = 0.0f;
     float cos_t = 1.0f;
@@ -383,9 +375,8 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
     }
     else if (ctrl->mode == FOC_MODE_OPENLOOP)
     {
-        ctrl->openloop_theta_e =
-            foc_wrap_2pi(ctrl->openloop_theta_e +
-                         (ctrl->openloop_omega_e * ctrl->params.dt_fast_s));
+        ctrl->openloop_theta_e = foc_wrap_2pi(ctrl->openloop_theta_e +
+                                              (ctrl->openloop_omega_e * ctrl->params.dt_fast_s));
         theta_cmd = ctrl->openloop_theta_e;
         vd = ctrl->openloop_vd;
         vq = ctrl->openloop_vq;
@@ -396,28 +387,23 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
         ctrl->outer_cnt++;
         if (ctrl->outer_cnt >= ctrl->params.outer_div)
         {
-            float dt_outer =
-                ctrl->params.dt_fast_s * (float)ctrl->params.outer_div;
+            float dt_outer = ctrl->params.dt_fast_s * (float)ctrl->params.outer_div;
             ctrl->outer_cnt = 0u;
 
             if (ctrl->mode == FOC_MODE_POSITION)
             {
                 float pos_err = ctrl->target_pos - meas->mech_pos_rad;
-                ctrl->vel_ref = foc_clampf(ctrl->params.kp_pos * pos_err,
-                                           -ctrl->params.vel_limit_rad_s,
-                                           ctrl->params.vel_limit_rad_s);
-                ctrl->iq_ref =
-                    sign * foc_pi_step(&ctrl->pi_vel,
-                                       ctrl->vel_ref - meas->mech_vel_rad_s,
-                                       dt_outer);
+                ctrl->vel_ref =
+                    foc_clampf(ctrl->params.kp_pos * pos_err, -ctrl->params.vel_limit_rad_s,
+                               ctrl->params.vel_limit_rad_s);
+                ctrl->iq_ref = sign * foc_pi_step(&ctrl->pi_vel,
+                                                  ctrl->vel_ref - meas->mech_vel_rad_s, dt_outer);
             }
             else if (ctrl->mode == FOC_MODE_VELOCITY)
             {
                 ctrl->vel_ref = ctrl->target_vel;
-                ctrl->iq_ref =
-                    sign * foc_pi_step(&ctrl->pi_vel,
-                                       ctrl->vel_ref - meas->mech_vel_rad_s,
-                                       dt_outer);
+                ctrl->iq_ref = sign * foc_pi_step(&ctrl->pi_vel,
+                                                  ctrl->vel_ref - meas->mech_vel_rad_s, dt_outer);
             }
             else
             {
@@ -439,8 +425,7 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
         ctrl->pi_iq.out_max = v_max;
 
         vd = foc_pi_step(&ctrl->pi_id, 0.0f - ctrl->id, ctrl->params.dt_fast_s);
-        vq = foc_pi_step(&ctrl->pi_iq, ctrl->iq_ref - ctrl->iq,
-                         ctrl->params.dt_fast_s);
+        vq = foc_pi_step(&ctrl->pi_iq, ctrl->iq_ref - ctrl->iq, ctrl->params.dt_fast_s);
     }
 
     foc_limit_voltage_circle(v_max, &vd, &vq);
@@ -457,8 +442,8 @@ void foc_ctrl_step(foc_ctrl_t *ctrl, const foc_meas_t *meas, foc_out_t *out)
     float v_alpha = 0.0f;
     float v_beta = 0.0f;
     foc_inv_park(vd, vq, sin_cmd, cos_cmd, &v_alpha, &v_beta);
-    foc_svpwm(v_alpha, v_beta, meas->v_bus, ctrl->params.min_duty,
-              ctrl->params.max_duty, &out->da, &out->db, &out->dc);
+    foc_svpwm(v_alpha, v_beta, meas->v_bus, ctrl->params.min_duty, ctrl->params.max_duty, &out->da,
+              &out->db, &out->dc);
 
     ctrl->prev_da = out->da;
     ctrl->prev_db = out->db;

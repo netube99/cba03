@@ -59,8 +59,7 @@ static void uart3_tx_bounded(const char *data, size_t len)
     for (size_t i = 0u; i < len; i++)
     {
         uint32_t guard = 0u;
-        while ((USART_GetFlagStatus(USART3, USART_FLAG_TXDE) == RESET) &&
-               (guard < UART_POLL_LIMIT))
+        while ((USART_GetFlagStatus(USART3, USART_FLAG_TXDE) == RESET) && (guard < UART_POLL_LIMIT))
         {
             guard++;
         }

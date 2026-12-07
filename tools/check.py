@@ -35,6 +35,8 @@ INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^">]+)[">]', re.MULTILINE)
 FIND_PROGRAM_RE = re.compile(r"find_program\(\s*\w+\s+([^\s\)]+)")
 
 # Strict C17 standard headers (+ <atomic> for C++17 ringbuf.h interop guard)
+BSP_DOMAIN_HEADER_RE = re.compile(r"^bsp/bsp(?:_[a-z0-9_]+)?\.h$")
+SU_LINE_RE = re.compile(r"^(.+?):(\d+):(\d+):(.+?)\t(\d+)\t(\S+)$")
 C17_STD_HEADERS = {
     "assert.h",
     "complex.h",
@@ -326,10 +328,15 @@ def _is_include_allowed(
             and rel_posix.startswith("middleware/rtos/")
             and inc_norm in FREERTOS_NATIVE_HEADERS
         )
+    if top_layer == "bsp_contract":
+        return (
+            inc_norm.startswith(("core/", "drivers/"))
+            or BSP_DOMAIN_HEADER_RE.match(inc_norm) is not None
+        )
     if top_layer == "app":
         if inc_norm.startswith(("core/", "drivers/", "middleware/", "app/")):
             return True
-        if inc_norm == "bsp/bsp.h":
+        if BSP_DOMAIN_HEADER_RE.match(inc_norm) is not None:
             return True
         return has_freertos and inc_norm in FREERTOS_NATIVE_HEADERS
     return False
@@ -356,6 +363,26 @@ def check_arch_boundaries() -> int:
                     f"{rel}: include '{raw_inc}' not permitted by {top_layer}/ whitelist"
                 )
 
+    bsp_contract_files = sorted(
+        p
+        for p in (ROOT_DIR / "bsp").glob("bsp*.h")
+        if p.is_file()
+        and BSP_DOMAIN_HEADER_RE.match(p.relative_to(ROOT_DIR).as_posix()) is not None
+    )
+    for path in bsp_contract_files:
+        rel = path.relative_to(ROOT_DIR)
+        rel_posix = rel.as_posix()
+        clean_text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+        for match in INCLUDE_RE.finditer(clean_text):
+            delim, raw_inc = match.group(1), match.group(2)
+            inc_norm = posixpath.normpath(raw_inc)
+            if not _is_include_allowed(
+                "bsp_contract", rel_posix, inc_norm, delim, has_freertos
+            ):
+                violations.append(
+                    f"{rel}: include '{raw_inc}' not permitted in hardware-free bsp/bsp*.h contract"
+                )
+
     mcu_files = iter_self_files(("bsp/mcu",), C_EXTENSIONS)
     for path in mcu_files:
         rel = path.relative_to(ROOT_DIR)
@@ -373,7 +400,8 @@ def check_arch_boundaries() -> int:
             print(f"  {v}", file=sys.stderr)
         return 1
 
-    print(f"[arch-boundary] OK ({len(files) + len(mcu_files)} files checked)")
+    total_checked = len(files) + len(bsp_contract_files) + len(mcu_files)
+    print(f"[arch-boundary] OK ({total_checked} files checked)")
     return 0
 
 
@@ -390,19 +418,31 @@ def ensure_compile_commands(build_dir: Path, preset: str) -> Path | None:
     return cc_db
 
 
-_ARM_TIDY_EXTRA_ARGS: list[str] | None = None
+_CROSS_TIDY_EXTRA_ARGS: dict[str, list[str]] = {}
 
 
-def _get_arm_tidy_extra_args() -> list[str]:
-    global _ARM_TIDY_EXTRA_ARGS
-    if _ARM_TIDY_EXTRA_ARGS is not None:
-        return _ARM_TIDY_EXTRA_ARGS
+def _get_cross_tidy_extra_args(compiler_prog: str) -> list[str]:
+    if compiler_prog in _CROSS_TIDY_EXTRA_ARGS:
+        return _CROSS_TIDY_EXTRA_ARGS[compiler_prog]
 
-    args: list[str] = ["--extra-arg=--target=arm-none-eabi"]
-    arm_gcc = shutil.which("arm-none-eabi-gcc")
-    if arm_gcc:
+    args: list[str] = []
+    compiler = shutil.which(compiler_prog)
+    if compiler:
+        triple_res = subprocess.run(
+            [compiler, "-dumpmachine"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        triple = triple_res.stdout.strip()
+        if triple.startswith("riscv-"):
+            # Clang requires explicit XLEN (riscv32-*/riscv64-*) instead of generic riscv-*.
+            triple = "riscv32-" + triple[len("riscv-") :]
+        if triple.startswith(("arm", "thumb", "riscv")):
+            args.append(f"--extra-arg=--target={triple}")
+
         res = subprocess.run(
-            [arm_gcc, "-E", "-x", "c", "-v", "/dev/null"],
+            [compiler, "-E", "-x", "c", "-v", "/dev/null"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
@@ -419,7 +459,9 @@ def _get_arm_tidy_extra_args() -> list[str]:
                 # Skip GCC internal headers (/lib/gcc/...) so Clang uses its own builtins.
                 if inc.exists() and "/lib/gcc/" not in inc.as_posix():
                     args.append(f"--extra-arg=-isystem{inc}")
-    _ARM_TIDY_EXTRA_ARGS = args
+    elif "arm-none-eabi" in compiler_prog:
+        args.append("--extra-arg=--target=arm-none-eabi")
+    _CROSS_TIDY_EXTRA_ARGS[compiler_prog] = args
     return args
 
 
@@ -428,7 +470,7 @@ def _tidy_batch(
     build_dir: Path,
     c_files: list[Path],
     werror: bool,
-    is_arm_cross: bool = False,
+    cross_compiler: str | None = None,
 ) -> int:
     if not c_files:
         return 0
@@ -439,8 +481,8 @@ def _tidy_batch(
         "--quiet",
         "--extra-arg=-Wno-unknown-warning-option",
     ]
-    if is_arm_cross:
-        cmd.extend(_get_arm_tidy_extra_args())
+    if cross_compiler is not None:
+        cmd.extend(_get_cross_tidy_extra_args(cross_compiler))
     if werror:
         cmd.append("--warnings-as-errors=*")
     cmd.extend(str(p) for p in c_files)
@@ -499,12 +541,15 @@ def run_lint(build_dir: Path | None, werror: bool, strict: bool = False) -> int:
         if preset_cc_db is None:
             return 1
 
-        is_arm = (
-            preset.toolchain_file is not None
-            and "arm-none-eabi" in preset.toolchain_file.name
+        cross_compiler = (
+            _required_toolchain_program(preset.toolchain_file)
+            if preset.toolchain_file is not None
+            else None
         )
         scan_core_32 = (
-            is_arm and preset.osal_backend == "freertos" and not scanned_32bit_core
+            cross_compiler is not None
+            and preset.osal_backend == "freertos"
+            and not scanned_32bit_core
         )
         prefixes = (
             ("bsp/", "app/", "middleware/", "core/", "drivers/")
@@ -527,7 +572,11 @@ def run_lint(build_dir: Path | None, werror: bool, strict: bool = False) -> int:
             ]
         linted_files.update(batch)
         rc = _tidy_batch(
-            clang_tidy, preset.binary_dir, batch, werror, is_arm_cross=is_arm
+            clang_tidy,
+            preset.binary_dir,
+            batch,
+            werror,
+            cross_compiler=cross_compiler,
         )
         if rc != 0:
             return rc
@@ -547,6 +596,39 @@ def install_hooks() -> int:
     mode = dst.stat().st_mode
     dst.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     print(f"[hooks] Installed pre-commit hook -> {dst.relative_to(ROOT_DIR)}")
+    return 0
+
+
+def run_stack_report(build_dir: Path | None, top_n: int) -> int:
+    search_root = build_dir if build_dir is not None else (ROOT_DIR / "build")
+    if not search_root.exists():
+        print(f"ERROR: build directory not found: {search_root}", file=sys.stderr)
+        return 1
+
+    su_files = sorted(search_root.rglob("*.su"))
+    if not su_files:
+        print(f"No .su stack-usage files found under {search_root}. Build a GCC preset first.")
+        return 0
+
+    records: list[tuple[int, str, str, str]] = []
+    for su_path in su_files:
+        preset_label = (
+            su_path.relative_to(search_root).parts[0]
+            if build_dir is None and len(su_path.relative_to(search_root).parts) > 1
+            else search_root.name
+        )
+        for line in su_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = SU_LINE_RE.match(line.strip())
+            if not m:
+                continue
+            src, lineno, _col, func, size_s, kind = m.groups()
+            records.append((int(size_s), kind, f"{Path(src).name}:{lineno} {func}", preset_label))
+
+    records.sort(key=lambda r: (-r[0], r[3], r[2]))
+    limit = max(1, top_n)
+    print(f"[stack] Top {min(limit, len(records))} of {len(records)} functions under {search_root.name}:")
+    for size, kind, loc, preset in records[:limit]:
+        print(f"  {size:5d} B  [{kind:<15}]  ({preset})  {loc}")
     return 0
 
 
@@ -627,6 +709,12 @@ def main() -> int:
     p_ci = sub.add_parser("ci", help="Run all checks, -Werror builds, host_sim, and ctest")
     p_ci.add_argument("--strict", action="store_true", help="Fail if any preset is skipped")
 
+    p_stack = sub.add_parser(
+        "stack", help="Report top-N stack-consuming functions from GCC .su files"
+    )
+    p_stack.add_argument("--build-dir", default=None, help="Specific build directory to scan")
+    p_stack.add_argument("--top", type=int, default=15, help="Number of functions to display")
+
     sub.add_parser("install-hooks", help="Install git pre-commit hook")
 
     args = parser.parse_args()
@@ -659,6 +747,10 @@ def main() -> int:
 
     if args.command == "ci":
         return run_ci(strict=args.strict)
+
+    if args.command == "stack":
+        bdir = (ROOT_DIR / args.build_dir) if args.build_dir else None
+        return run_stack_report(bdir, top_n=args.top)
 
     if args.command == "install-hooks":
         return install_hooks()
