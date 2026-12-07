@@ -1,0 +1,2769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CBA03 FOC 控制台 · ODrive CANSimple FD</title>
+  <style>
+:root {
+  --bg: #090c11;
+  --surface: #11161f;
+  --surface-2: #171e2b;
+  --surface-3: #1e2738;
+  --border: #253044;
+  --border-hi: #34445f;
+  --text: #e6edf7;
+  --text-dim: #94a3b8;
+  --text-muted: #64748b;
+
+  --blue: #3b82f6;
+  --blue-hi: #2563eb;
+  --cyan: #22d3ee;
+  --green: #10b981;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --pink: #f472b6;
+  --purple: #a78bfa;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.cyan { color: var(--cyan); }
+.green { color: var(--green); }
+.amber { color: var(--amber); }
+.pink { color: var(--pink); }
+.purple { color: var(--purple); }
+.red { color: var(--red); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #0c1017; }
+::-webkit-scrollbar-thumb { background: #263246; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #384966; }
+
+/* Top Bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 9px 16px;
+  background: rgba(17, 22, 31, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-group, .conn-group, .safety-group, .toolbar, .btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-badge {
+  background: linear-gradient(135deg, #2563eb, #0891b2);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+
+.brand-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-title strong {
+  font-size: 14px;
+  letter-spacing: 0.2px;
+}
+
+.brand-title .subtitle {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.pill.ok {
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.pill.warn {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.pill.err {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.mini-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.mini-tag.ok { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.12); }
+.mini-tag.warn { color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.12); }
+.mini-tag.err { color: #f87171; border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.14); }
+.mini-tag.live { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.14); }
+
+/* Inputs & Buttons */
+input[type="text"],
+input[type="number"],
+select {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+select {
+  font-family: var(--sans);
+}
+
+input:focus, select:focus {
+  border-color: var(--blue);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: var(--surface-3);
+  border-radius: 999px;
+  outline: none;
+  margin: 6px 0 10px 0;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2px solid #dbeafe;
+  cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2px solid #dbeafe;
+  cursor: pointer;
+}
+
+.input-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.input-group select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  min-width: 130px;
+}
+
+.icon-btn {
+  padding: 5px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.icon-btn:hover { color: var(--text); background: var(--surface-3); }
+
+.chk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.node-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.node-field input {
+  width: 54px;
+  text-align: center;
+}
+
+.node-chips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.node-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+  cursor: pointer;
+}
+
+.node-chip.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+
+.btn {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.05s;
+  white-space: nowrap;
+}
+
+.btn:hover { background: var(--surface-3); border-color: var(--border-hi); }
+.btn:active { transform: translateY(1px); }
+.btn.xs { font-size: 11px; padding: 4px 8px; }
+.btn.full { width: 100%; }
+.btn.ghost { background: transparent; color: var(--text-dim); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+.btn.primary { background: var(--blue); border-color: var(--blue-hi); color: #fff; }
+.btn.primary:hover { background: #2563eb; }
+.btn.success { background: #059669; border-color: #047857; color: #fff; }
+.btn.success:hover { background: #047857; }
+.btn.warn { background: #b45309; border-color: #92400e; color: #fff; }
+.btn.warn:hover { background: #92400e; }
+.btn.danger { background: #dc2626; border-color: #b91c1c; color: #fff; }
+
+.btn.estop {
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border: 2px solid #fca5a5;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  padding: 6px 16px;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+}
+
+.btn.estop:hover {
+  background: linear-gradient(180deg, #f87171, #dc2626);
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+}
+
+/* Main Grid */
+.layout {
+  display: grid;
+  grid-template-columns: 372px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 16px 20px 16px;
+  max-width: 1720px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+.sidebar, .workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmd-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--cyan);
+}
+
+/* Stepper */
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.step {
+  font-size: 10.5px;
+  text-align: center;
+  padding: 4px 3px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.step.active {
+  color: #fff;
+  border-color: var(--blue);
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.step.done {
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.step.warn {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.18);
+}
+
+/* Fault strip */
+.fault-strip {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.fault-strip.ok { border-color: rgba(16, 185, 129, 0.3); }
+.fault-strip.err {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.fault-label { color: var(--text-dim); white-space: nowrap; }
+.fault-badges { font-family: var(--mono); font-weight: 600; text-align: right; }
+
+.mock-fault-bar {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Segmented Controls */
+.segmented {
+  display: inline-flex;
+  background: #0c1017;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.segmented button {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.segmented.xs button {
+  font-size: 10.5px;
+  padding: 3px 7px;
+}
+
+.segmented button.active {
+  background: var(--blue);
+  color: #fff;
+}
+
+.mode-tabs {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.mode-tabs button {
+  flex: 1;
+}
+
+/* Form helpers */
+.btn-grid-2, .field-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.field-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.field-grid-2 label, .field-grid-3 label, .num-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.field-grid-2 label small {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.field-grid-2 input, .field-grid-3 input, .field-grid-3 select, .num-row input {
+  width: 100%;
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.slider-head strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.num-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.num-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.flex-1 { flex: 1; min-width: 0; }
+.flex-2 { flex: 2; min-width: 180px; }
+.align-end { align-self: flex-end; }
+
+.proto-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: #0c1017;
+  border: 1px solid #1d2636;
+  border-radius: 5px;
+  padding: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.quick-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.quick-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 9px;
+}
+
+.quick-grid .btn {
+  flex: 1 0 auto;
+  font-family: var(--mono);
+  padding: 4px 6px;
+}
+
+.query-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.ff-details {
+  margin-bottom: 9px;
+  padding: 6px 8px;
+  background: #0d121a;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.ff-details summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-dim);
+  user-select: none;
+}
+
+.ff-details[open] summary {
+  margin-bottom: 7px;
+}
+
+.inline-opt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inline-opt.border-top {
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+/* KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kpi-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.kpi-head .unit {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kpi-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter-track {
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: #1d2638;
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444);
+  transition: width 0.08s linear;
+}
+
+/* Oscilloscope */
+.channel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ch-pill input { margin: 0; accent-color: var(--ch-color); }
+.ch-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ch-color);
+}
+.ch-pill b {
+  color: var(--text);
+  font-size: 11.5px;
+  min-width: 44px;
+  text-align: right;
+}
+
+.scope-wrap {
+  position: relative;
+}
+
+canvas#scope {
+  width: 100%;
+  height: 310px;
+  background: #070a0f;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: block;
+  cursor: crosshair;
+}
+
+.scope-tooltip {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(14, 19, 28, 0.92);
+  border: 1px solid var(--border-hi);
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  pointer-events: none;
+  min-width: 165px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.scope-tooltip .tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Bottom Engineering Deck */
+.deck-head {
+  flex-wrap: wrap;
+}
+
+.log-header {
+  display: grid;
+  grid-template-columns: 74px 34px 54px 168px 66px 175px 1fr;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: #0c1017;
+  border-radius: 6px 6px 0 0;
+}
+
+.log-box {
+  height: 245px;
+  overflow-y: auto;
+  background: #070a0f;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns: 74px 34px 54px 168px 66px 175px 1fr;
+  gap: 8px;
+  padding: 2.5px 0;
+  border-bottom: 1px solid #121824;
+  white-space: nowrap;
+  align-items: center;
+}
+
+.log-row .dir-tx { color: #60a5fa; font-weight: 700; }
+.log-row .dir-rx { color: #34d399; font-weight: 700; }
+.log-row .dim { color: var(--text-muted); }
+.log-row .summary { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dual Encoder & Vernier */
+.enc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.dial-card, .vernier-card {
+  background: #0c1017;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.dial-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dial-svg {
+  width: 92px;
+  height: 92px;
+  flex-shrink: 0;
+}
+
+.dial-bg {
+  fill: none;
+  stroke: #1e293b;
+  stroke-width: 8;
+}
+
+.dial-arc {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 60px 60px;
+  stroke-dasharray: 301.59;
+  stroke-dashoffset: 301.59;
+}
+
+.dial-needle {
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform-origin: 60px 60px;
+}
+
+.cyan-stroke { stroke: var(--cyan); }
+.amber-stroke { stroke: var(--amber); }
+.dial-hub { fill: var(--text); }
+
+.dial-title { font-size: 11.5px; color: var(--text-dim); margin-bottom: 4px; }
+.dial-val { font-size: 20px; font-weight: 700; }
+.dial-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+.vernier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.vernier-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.vernier-metrics > div {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vernier-metrics span { font-size: 10.5px; color: var(--text-muted); }
+.vernier-metrics strong { font-size: 14px; }
+
+.vernier-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Raw Builder & Protocol Table */
+.raw-builder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 9px;
+  background: #0c1017;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.raw-builder label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.raw-builder input[type="text"] {
+  width: 100%;
+}
+
+.proto-table-wrap {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.proto-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.proto-table th, .proto-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #18202f;
+}
+
+.proto-table th {
+  position: sticky;
+  top: 0;
+  background: #0d121a;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.proto-table tbody tr {
+  cursor: pointer;
+}
+
+.proto-table tbody tr:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 99;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--blue);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast.err {
+  border-color: var(--red);
+  background: #271317;
+}
+
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-badge">CBA03</div>
+      <div class="brand-title">
+        <strong>FOC 电机控制台</strong>
+        <span class="subtitle">ODrive CANSimple · CAN FD 1M/5M BRS</span>
+      </div>
+      <span id="connPill" class="pill">未连接</span>
+      <span id="hbPill" class="pill">等待心跳</span>
+      <span id="busRatePill" class="pill mono">0 Hz</span>
+    </div>
+
+    <div class="conn-group">
+      <div class="input-group">
+        <select id="ifaceSelect" title="SocketCAN 接口"></select>
+        <button id="btnRefreshIfaces" class="icon-btn" title="刷新 CAN 接口">↻</button>
+      </div>
+      <label class="chk-pill" title="启用 ISO CAN FD">
+        <input type="checkbox" id="fdChk" checked /> FD
+      </label>
+      <label class="chk-pill" title="启用 5M 数据域位速率切换 (BRS)">
+        <input type="checkbox" id="brsChk" checked /> BRS
+      </label>
+      <label class="node-field" title="ODrive CANSimple 节点 ID (0..63)">
+        <span>节点</span>
+        <input type="number" id="nodeId" value="0" min="0" max="63" />
+      </label>
+      <div id="nodeChips" class="node-chips"></div>
+      <button id="btnConnect" class="btn primary">连接</button>
+      <button id="btnMock" class="btn" title="内置 CBA03 物理仿真器（无需硬件）">仿真</button>
+      <button id="btnDisconnect" class="btn ghost">断开</button>
+    </div>
+
+    <div class="safety-group">
+      <button id="btnClearErrors" class="btn warn" title="发送 Clear_Errors (0x18)">清除故障</button>
+      <button id="btnEstop" class="btn estop" title="快捷键 Space / Esc：立即急停并关断 PWM (0x02)">急停 E-STOP</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧控制栏 -->
+    <aside class="sidebar">
+      <!-- 1. 轴状态机与标定流程 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>轴状态机与标定 <code class="cmd-tag">0x07</code></h2>
+          <span id="calStatusTag" class="mini-tag">未知</span>
+        </div>
+
+        <div class="stepper" aria-label="上电标定流程">
+          <div id="stepUncal" class="step">1. 未标定</div>
+          <div id="stepCal" class="step">2. 标定 (~1.6s)</div>
+          <div id="stepReady" class="step">3. 空闲就绪</div>
+          <div id="stepClosed" class="step">4. 闭环运行</div>
+        </div>
+
+        <div class="btn-grid-2">
+          <button id="btnStateIdle" class="btn">1 · 空闲 IDLE</button>
+          <button id="btnStateClosed" class="btn success">8 · 闭环运行</button>
+          <button id="btnStateFullCal" class="btn warn">3 · 完整标定</button>
+          <button id="btnStateEncCal" class="btn warn">7 · 编码器标定</button>
+        </div>
+
+        <label class="inline-opt">
+          <input type="checkbox" id="syncPosOnClosedChk" checked />
+          进入闭环时自动同步当前位置目标（防跳变）
+        </label>
+
+        <div id="faultStrip" class="fault-strip ok">
+          <span class="fault-label">故障状态</span>
+          <span id="faultBadges" class="fault-badges">无故障 (0x00)</span>
+        </div>
+
+        <div id="mockFaultBar" class="mock-fault-bar hidden">
+          <span>仿真故障注入</span>
+          <div class="btn-row">
+            <button class="btn xs" data-inject-fault="1">过压</button>
+            <button class="btn xs" data-inject-fault="2">欠压</button>
+            <button class="btn xs" data-inject-fault="4">过流</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 控制模式与目标给定 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>闭环给定 <code class="cmd-tag">0x0B / 0x0C-0E</code></h2>
+          <div class="segmented xs" role="group" aria-label="显示坐标系">
+            <button id="frameRotor" class="active" title="固件原生转子侧单位">转子 1:1</button>
+            <button id="frameOutput" title="按 9:1 行星减速比折算输出轴">输出 9:1</button>
+          </div>
+        </div>
+
+        <div class="segmented mode-tabs" role="tablist">
+          <button id="tabPos" role="tab">位置 (3)</button>
+          <button id="tabVel" role="tab" class="active">速度 (2)</button>
+          <button id="tabTrq" role="tab">力矩 (1)</button>
+        </div>
+
+        <!-- 位置控制 (0x0C) -->
+        <div id="panelPos" class="mode-panel hidden">
+          <div class="slider-head">
+            <span id="posUnitTitle">目标位置 [转子圈 rev]</span>
+            <strong id="posValLbl" class="mono">0.000</strong>
+          </div>
+          <input type="range" id="posSlider" min="-18" max="18" step="0.05" value="0" />
+          <div class="num-row">
+            <input type="number" id="posInput" value="0" step="0.1" />
+            <button id="btnSyncCurPos" class="btn" title="将目标位置设为当前实际位置">同步当前</button>
+            <button id="btnZeroPos" class="btn ghost">归零</button>
+          </div>
+          <div id="posProtoHint" class="proto-hint mono">协议下发: 0.000 rev · 输出轴 0.0°</div>
+
+          <div class="quick-label">相对点动 (Jog)</div>
+          <div class="quick-grid" id="posJogRow">
+            <button class="btn xs" data-jog="-9">-9 rev</button>
+            <button class="btn xs" data-jog="-1">-1 rev</button>
+            <button class="btn xs" data-jog="-0.1">-0.1</button>
+            <button class="btn xs" data-jog="0.1">+0.1</button>
+            <button class="btn xs" data-jog="1">+1 rev</button>
+            <button class="btn xs" data-jog="9">+9 rev</button>
+          </div>
+
+          <details class="ff-details">
+            <summary>前馈参数（协议预留，可选）</summary>
+            <div class="field-grid-2">
+              <label>
+                <span>速度前馈 [rev/s]</span>
+                <input type="number" id="posVelFf" value="0" step="0.1" />
+              </label>
+              <label>
+                <span>力矩前馈 [Nm]</span>
+                <input type="number" id="posTrqFf" value="0" step="0.005" />
+              </label>
+            </div>
+          </details>
+
+          <button id="btnSendPos" class="btn primary full">下发位置指令 (0x0C)</button>
+        </div>
+
+        <!-- 速度控制 (0x0D) -->
+        <div id="panelVel" class="mode-panel">
+          <div class="slider-head">
+            <span id="velUnitTitle">目标速度 [转子 rev/s]</span>
+            <strong id="velValLbl" class="mono">0.00</strong>
+          </div>
+          <input type="range" id="velSlider" min="-33.42" max="33.42" step="0.1" value="0" />
+          <div class="num-row">
+            <input type="number" id="velInput" value="0" step="0.5" />
+            <button id="btnZeroVel" class="btn ghost">归零 (停转)</button>
+          </div>
+          <div id="velProtoHint" class="proto-hint mono">转子 0 RPM · 输出轴 0.0 RPM</div>
+
+          <div class="quick-label">快捷转速预设 [转子 rev/s]</div>
+          <div class="quick-grid">
+            <button class="btn xs" data-vel="-30">-30</button>
+            <button class="btn xs" data-vel="-15">-15</button>
+            <button class="btn xs" data-vel="-5">-5</button>
+            <button class="btn xs" data-vel="0">0</button>
+            <button class="btn xs" data-vel="5">+5</button>
+            <button class="btn xs" data-vel="15">+15</button>
+            <button class="btn xs" data-vel="30">+30</button>
+          </div>
+
+          <details class="ff-details">
+            <summary>力矩前馈 [Nm]（协议预留）</summary>
+            <label>
+              <span>Torque FF [Nm]</span>
+              <input type="number" id="velTrqFf" value="0" step="0.005" />
+            </label>
+          </details>
+
+          <button id="btnSendVel" class="btn primary full">下发速度指令 (0x0D)</button>
+        </div>
+
+        <!-- 力矩控制 (0x0E) -->
+        <div id="panelTrq" class="mode-panel hidden">
+          <div class="slider-head">
+            <span id="trqUnitTitle">目标力矩 [转子 Nm]</span>
+            <strong id="trqValLbl" class="mono">0.000</strong>
+          </div>
+          <input type="range" id="trqSlider" min="-0.128" max="0.128" step="0.002" value="0" />
+          <div class="num-row">
+            <input type="number" id="trqInput" value="0" step="0.005" />
+            <button id="btnZeroTrq" class="btn ghost">归零</button>
+          </div>
+          <div id="trqProtoHint" class="proto-hint mono">等效 Iq: 0.000 A (Kt=0.032 Nm/A) · 输出 0.000 Nm</div>
+
+          <div class="quick-label">安全转子力矩预设 [Nm]</div>
+          <div class="quick-grid">
+            <button class="btn xs" data-trq="-0.10">-0.10</button>
+            <button class="btn xs" data-trq="-0.05">-0.05</button>
+            <button class="btn xs" data-trq="-0.02">-0.02</button>
+            <button class="btn xs" data-trq="0">0</button>
+            <button class="btn xs" data-trq="0.02">+0.02</button>
+            <button class="btn xs" data-trq="0.05">+0.05</button>
+            <button class="btn xs" data-trq="0.10">+0.10</button>
+          </div>
+
+          <button id="btnSendTrq" class="btn primary full">下发力矩指令 (0x0E)</button>
+        </div>
+
+        <label class="inline-opt border-top">
+          <input type="checkbox" id="streamChk" checked />
+          拖动滑块时 20 Hz 实时流式下发
+        </label>
+      </section>
+
+      <!-- 3. 信号发生器 / 动态测试激励 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>动态激励发生器</h2>
+          <span id="sigBadge" class="mini-tag">待机</span>
+        </div>
+        <div class="field-grid-3">
+          <label>
+            <span>波形</span>
+            <select id="sigWave">
+              <option value="sine">正弦波</option>
+              <option value="square">方波阶跃</option>
+              <option value="triangle">三角波</option>
+            </select>
+          </label>
+          <label>
+            <span>幅值 (转子)</span>
+            <input type="number" id="sigAmp" value="2.0" step="0.5" min="0" />
+          </label>
+          <label>
+            <span>频率 [Hz]</span>
+            <input type="number" id="sigFreq" value="0.5" step="0.1" min="0.05" max="5" />
+          </label>
+        </div>
+        <div class="num-row">
+          <label class="flex-1">
+            <span>偏置中心 (转子单位)</span>
+            <input type="number" id="sigCenter" value="0" step="0.5" />
+          </label>
+          <button id="btnSigUseCur" class="btn align-end" title="将中心设为当前位置/速度">取当前值</button>
+        </div>
+        <button id="btnSigToggle" class="btn full">启动激励（作用于当前控制模式）</button>
+      </section>
+
+      <!-- 4. 固件限幅与按需查询 -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>限幅配置 <code class="cmd-tag">0x0F</code> 与查询</h2>
+        </div>
+        <div class="field-grid-2">
+          <label>
+            <span>速度限幅 [rev/s] <small>0.16~35.0</small></span>
+            <input type="number" id="velLimit" value="33.42" min="0.16" max="35.01" step="0.5" />
+          </label>
+          <label>
+            <span>电流限幅 [A] <small>0.5~6.0</small></span>
+            <input type="number" id="curLimit" value="4.0" min="0.5" max="6.0" step="0.5" />
+          </label>
+        </div>
+        <button id="btnApplyLimits" class="btn primary full">应用限幅 (0x0F)</button>
+
+        <div class="quick-label" style="margin-top:10px;">单次遥测查询（FD 空帧 / Classic RTR）</div>
+        <div class="query-grid">
+          <button class="btn xs" data-query="9">编码器 0x09</button>
+          <button class="btn xs" data-query="10">原始计数 0x0A</button>
+          <button class="btn xs" data-query="20">Iq 0x14</button>
+          <button class="btn xs" data-query="23">母线 V/I 0x17</button>
+          <button class="btn xs" data-query="28">力矩 0x1C</button>
+        </div>
+        <label class="inline-opt">
+          <input type="checkbox" id="pollTorqueChk" />
+          以 5 Hz 自动轮询 Get_Torques (0x1C)
+        </label>
+      </section>
+    </aside>
+
+    <!-- 右侧遥测、示波器与工程工具区 -->
+    <section class="workspace">
+      <!-- 6 项核心 KPI 遥测条 -->
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-head">
+            <span>轴状态 / 标定</span>
+            <span id="kCalPill" class="mini-tag">--</span>
+          </div>
+          <div class="kpi-val" id="kState">--</div>
+          <div class="kpi-sub mono" id="kErr">故障: 0x00000000</div>
+        </div>
+
+        <div class="kpi">
+          <div class="kpi-head"><span>机械位置</span><span class="unit">rev</span></div>
+          <div class="kpi-val cyan mono" id="kPos">0.000</div>
+          <div class="kpi-sub mono" id="kPosOut">输出: 0.0° (0.000 rev)</div>
+        </div>
+
+        <div class="kpi">
+          <div class="kpi-head"><span>机械速度</span><span class="unit">rev/s</span></div>
+          <div class="kpi-val green mono" id="kVel">0.000</div>
+          <div class="kpi-sub mono" id="kVelRpm">转子 0 RPM · 输出 0.0 RPM</div>
+        </div>
+
+        <div class="kpi">
+          <div class="kpi-head"><span>Q 轴电流 Iq</span><span class="unit">A</span></div>
+          <div class="kpi-val amber mono" id="kIq">0.000</div>
+          <div class="kpi-sub mono" id="kIqSet">目标: 0.000 A</div>
+          <div class="meter-track"><div id="kIqBar" class="meter-fill"></div></div>
+        </div>
+
+        <div class="kpi">
+          <div class="kpi-head"><span>估算力矩</span><span id="kTrqSrc" class="unit">Iq×Kt</span></div>
+          <div class="kpi-val pink mono" id="kTrq">0.000</div>
+          <div class="kpi-sub mono" id="kTrqSub">输出: 0.000 Nm</div>
+        </div>
+
+        <div class="kpi">
+          <div class="kpi-head"><span>母线电源</span><span class="unit">10~60V</span></div>
+          <div class="kpi-val purple mono" id="kVbus">0.00 V</div>
+          <div class="kpi-sub mono" id="kIbus">0.00 A · 0.0 W</div>
+        </div>
+      </div>
+
+      <!-- 实时高精度示波器 -->
+      <section class="panel scope-panel">
+        <div class="panel-head">
+          <h2>实时遥测示波器</h2>
+          <div class="toolbar">
+            <select id="scopeWindow" title="时间窗口">
+              <option value="5">5 秒</option>
+              <option value="10" selected>10 秒</option>
+              <option value="30">30 秒</option>
+            </select>
+            <select id="scopeScale" title="Y 轴缩放模式">
+              <option value="independent" selected>各通道独立量程</option>
+              <option value="shared">共享 Y 轴坐标</option>
+            </select>
+            <button id="btnScopePause" class="btn xs">暂停</button>
+            <button id="btnScopeClear" class="btn xs">清空</button>
+            <button id="btnScopeCsv" class="btn xs" title="导出当前波形缓冲为 CSV">导出 CSV</button>
+          </div>
+        </div>
+
+        <div class="channel-bar" id="channelBar">
+          <label class="ch-pill" style="--ch-color:#22d3ee;">
+            <input type="checkbox" id="chPos" checked />
+            <span class="dot"></span>位置 <b class="mono" id="chValPos">0.000</b>
+          </label>
+          <label class="ch-pill" style="--ch-color:#10b981;">
+            <input type="checkbox" id="chVel" checked />
+            <span class="dot"></span>速度 <b class="mono" id="chValVel">0.00</b>
+          </label>
+          <label class="ch-pill" style="--ch-color:#f59e0b;">
+            <input type="checkbox" id="chIqM" checked />
+            <span class="dot"></span>Iq实测 <b class="mono" id="chValIqM">0.000</b>
+          </label>
+          <label class="ch-pill" style="--ch-color:#ef4444;">
+            <input type="checkbox" id="chIqS" checked />
+            <span class="dot"></span>Iq目标 <b class="mono" id="chValIqS">0.000</b>
+          </label>
+          <label class="ch-pill" style="--ch-color:#f472b6;">
+            <input type="checkbox" id="chTrq" />
+            <span class="dot"></span>力矩 <b class="mono" id="chValTrq">0.000</b>
+          </label>
+          <label class="ch-pill" style="--ch-color:#a78bfa;">
+            <input type="checkbox" id="chVbus" />
+            <span class="dot"></span>Vbus <b class="mono" id="chValVbus">0.00</b>
+          </label>
+        </div>
+
+        <div class="scope-wrap">
+          <canvas id="scope"></canvas>
+          <div id="scopeTooltip" class="scope-tooltip hidden"></div>
+        </div>
+      </section>
+
+      <!-- 底部多标签工程面板 -->
+      <section class="panel deck-panel">
+        <div class="panel-head deck-head">
+          <div class="segmented" role="tablist">
+            <button id="deckTabLog" class="active" role="tab">CAN 报文监控</button>
+            <button id="deckTabEnc" role="tab">双磁编 &amp; 韦尼尔</button>
+            <button id="deckTabProto" role="tab">协议速查 &amp; 原始帧</button>
+          </div>
+          <div id="logTools" class="toolbar">
+            <select id="logDirFilter">
+              <option value="ALL">全部方向</option>
+              <option value="TX">仅 TX</option>
+              <option value="RX">仅 RX</option>
+            </select>
+            <select id="logCmdFilter">
+              <option value="ALL">全部报文</option>
+              <option value="NO_FAST">隐藏 50Hz 遥测</option>
+              <option value="CTRL">仅控制/心跳</option>
+            </select>
+            <button id="btnLogPause" class="btn xs">暂停</button>
+            <button id="btnLogClear" class="btn xs">清空</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: CAN 报文监控 -->
+        <div id="deckLog" class="deck-pane">
+          <div class="log-header mono">
+            <span>时间</span>
+            <span>方向</span>
+            <span>ArbID</span>
+            <span>报文名</span>
+            <span>格式</span>
+            <span>负载 (Hex)</span>
+            <span>解析摘要</span>
+          </div>
+          <div class="log-box mono" id="logBox"></div>
+        </div>
+
+        <!-- Tab 2: 双 KTH7823 磁编码器与 30:27 韦尼尔多圈解算 -->
+        <div id="deckEnc" class="deck-pane hidden">
+          <div class="enc-grid">
+            <div class="dial-card">
+              <svg viewBox="0 0 120 120" class="dial-svg">
+                <circle cx="60" cy="60" r="48" class="dial-bg" />
+                <circle cx="60" cy="60" r="48" class="dial-arc cyan-stroke" id="dialPriArc" />
+                <line x1="60" y1="60" x2="60" y2="16" class="dial-needle cyan-stroke" id="dialPriNeedle" />
+                <circle cx="60" cy="60" r="4" class="dial-hub" />
+              </svg>
+              <div class="dial-info">
+                <div class="dial-title">主编码器 (PA15 · KTH7823)</div>
+                <div class="dial-val mono" id="encPriDeg">0.00°</div>
+                <div class="dial-sub mono" id="encPriRaw">raw: -- / 65536</div>
+              </div>
+            </div>
+
+            <div class="dial-card">
+              <svg viewBox="0 0 120 120" class="dial-svg">
+                <circle cx="60" cy="60" r="48" class="dial-bg" />
+                <circle cx="60" cy="60" r="48" class="dial-arc amber-stroke" id="dialSecArc" />
+                <line x1="60" y1="60" x2="60" y2="16" class="dial-needle amber-stroke" id="dialSecNeedle" />
+                <circle cx="60" cy="60" r="4" class="dial-hub" />
+              </svg>
+              <div class="dial-info">
+                <div class="dial-title">副编码器 (PD1 · 30:27 反转)</div>
+                <div class="dial-val mono" id="encSecDeg">0.00°</div>
+                <div class="dial-sub mono" id="encSecRaw">raw: -- / 65536</div>
+              </div>
+            </div>
+
+            <div class="vernier-card">
+              <div class="vernier-head">
+                <strong>30:27 韦尼尔多圈解算 ([-4, +4] 圈)</strong>
+                <button id="btnLatchVernier" class="btn xs primary">标定当前零点 δ₀</button>
+              </div>
+              <div class="vernier-metrics mono">
+                <div><span>相位差 δ = frac(s - f)</span><strong id="verDelta">--</strong></div>
+                <div><span>零点偏移 δ₀</span><strong id="verZero">0.0000</strong></div>
+                <div><span>解算转子圈数</span><strong id="verTurns" class="cyan">--</strong></div>
+                <div><span>单圈角度差误差</span><strong id="verResid">--</strong></div>
+              </div>
+              <p class="vernier-note">
+                每转 1 圈转子，韦尼尔相位差 δ 递增 1/9（≈0.1111），可在 ±4 圈窗口内无歧义恢复绝对圈数（与 <code>drivers/kth7823.c</code> 一致）。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: 协议速查 & 原始帧调试 -->
+        <div id="deckProto" class="deck-pane hidden">
+          <div class="raw-builder">
+            <label>
+              <span>Cmd ID (Hex)</span>
+              <input type="text" id="rawCmdHex" value="0x07" class="mono" />
+            </label>
+            <label>
+              <span>Arb ID (11-bit)</span>
+              <input type="text" id="rawArbId" value="0x007" class="mono" readonly />
+            </label>
+            <label class="flex-2">
+              <span>负载字节 (Hex, ≤8B 小端序)</span>
+              <input type="text" id="rawDataHex" value="01 00 00 00" class="mono" placeholder="例如: 08 00 00 00" />
+            </label>
+            <label class="chk-pill align-end">
+              <input type="checkbox" id="rawRtrChk" /> RTR
+            </label>
+            <button id="btnSendRaw" class="btn primary align-end">发送原始帧</button>
+          </div>
+
+          <div class="proto-table-wrap">
+            <table class="proto-table">
+              <thead>
+                <tr>
+                  <th>Cmd</th>
+                  <th>报文名</th>
+                  <th>方向 / 频率</th>
+                  <th>负载格式（小端序）</th>
+                  <th>示例模板</th>
+                </tr>
+              </thead>
+              <tbody id="protoTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+(() => {
+  "use strict";
+
+  const SPEC = {
+    kt: 0.032,
+    gearRatio: 9.0,
+    cpr: 65536,
+    velLimitMin: 0.159,
+    velLimitMax: 35.014,
+    curLimitMin: 0.5,
+    curLimitMax: 6.0,
+    vbusMin: 10.0,
+    vbusMax: 60.0,
+  };
+
+  const STATE_CN = {
+    UNDEFINED: "未定义",
+    IDLE: "空闲 IDLE",
+    FULL_CALIBRATION: "完整标定中",
+    ENCODER_OFFSET_CAL: "编码器标定中",
+    CLOSED_LOOP: "闭环运行",
+  };
+
+  const FAST_TLM_CMDS = new Set([0x09, 0x14]);
+  const CTRL_CMDS = new Set([0x01, 0x02, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x18]);
+
+  const PROTO_DOCS = [
+    { cmd: 0x01, name: "Heartbeat", dir: "TX 10 Hz", fmt: "axis_error(u32), axis_state(u8), flags(u8, b0=cal)", hex: "" },
+    { cmd: 0x02, name: "Estop", dir: "RX", fmt: "0B · 立即进入 IDLE 关断 PWM", hex: "" },
+    { cmd: 0x07, name: "Set_Axis_State", dir: "RX", fmt: "requested_state(u32): 1=IDLE, 3/7=标定, 8=闭环", hex: "08 00 00 00" },
+    { cmd: 0x09, name: "Get_Encoder_Estimates", dir: "TX 50 Hz / 查询", fmt: "pos_estimate(f32 rev), vel_estimate(f32 rev/s)", hex: "" },
+    { cmd: 0x0a, name: "Get_Encoder_Count", dir: "TX 10 Hz / 查询", fmt: "shadow_count(i32 主编), count_in_cpr(i32 副编)", hex: "" },
+    { cmd: 0x0b, name: "Set_Controller_Mode", dir: "RX", fmt: "ctrl_mode(u32: 1力矩/2速度/3位置), input_mode(u32: 1)", hex: "02 00 00 00 01 00 00 00" },
+    { cmd: 0x0c, name: "Set_Input_Pos", dir: "RX", fmt: "pos(f32 rev), vel_ff(i16×1e-3), trq_ff(i16×1e-3)", hex: "00 00 80 3F 00 00 00 00" },
+    { cmd: 0x0d, name: "Set_Input_Vel", dir: "RX", fmt: "vel(f32 rev/s), torque_ff(f32 Nm)", hex: "00 00 A0 40 00 00 00 00" },
+    { cmd: 0x0e, name: "Set_Input_Torque", dir: "RX", fmt: "torque(f32 Nm, Kt=0.032 Nm/A)", hex: "CD CC 4C 3D" },
+    { cmd: 0x0f, name: "Set_Limits", dir: "RX", fmt: "vel_limit(f32 rev/s), current_limit(f32 A)", hex: "00 00 A0 41 00 00 80 40" },
+    { cmd: 0x14, name: "Get_Iq", dir: "TX 50 Hz / 查询", fmt: "iq_setpoint(f32 A), iq_measured(f32 A)", hex: "" },
+    { cmd: 0x17, name: "Get_Bus_Voltage_Current", dir: "TX 10 Hz / 查询", fmt: "bus_voltage(f32 V), bus_current(f32 A)", hex: "" },
+    { cmd: 0x18, name: "Clear_Errors", dir: "RX", fmt: "0B · 清除锁存故障并回 IDLE", hex: "" },
+    { cmd: 0x1c, name: "Get_Torques", dir: "按需查询", fmt: "torque_target(f32 Nm), torque_estimate(f32 Nm)", hex: "" },
+  ];
+
+  const CHANNELS = [
+    { key: "pos", chk: "chPos", valEl: "chValPos", label: "位置", unit: "rev", color: "#22d3ee", digits: 3 },
+    { key: "vel", chk: "chVel", valEl: "chValVel", label: "速度", unit: "rev/s", color: "#10b981", digits: 2 },
+    { key: "iqM", chk: "chIqM", valEl: "chValIqM", label: "Iq实测", unit: "A", color: "#f59e0b", digits: 3 },
+    { key: "iqS", chk: "chIqS", valEl: "chValIqS", label: "Iq目标", unit: "A", color: "#ef4444", digits: 3 },
+    { key: "trq", chk: "chTrq", valEl: "chValTrq", label: "力矩", unit: "Nm", color: "#f472b6", digits: 3 },
+    { key: "vbus", chk: "chVbus", valEl: "chValVbus", label: "Vbus", unit: "V", color: "#a78bfa", digits: 2 },
+  ];
+
+  const app = {
+    connected: false,
+    mock: false,
+    ctrlMode: 2, // 1=Torque, 2=Velocity, 3=Position
+    frame: "rotor", // "rotor" | "output"
+    velLimit: 33.42,
+    curLimit: 4.0,
+    scopePaused: false,
+    logPaused: false,
+    scopeWindowSec: 10,
+    scopeScale: "independent",
+    hoverX: null,
+    lastStreamMs: 0,
+    history: [], // {t, pos, vel, iqM, iqS, trq, vbus}
+    latestNode: null,
+    nodes: {},
+    vernierZeroDelta: 0.0,
+    sigTimer: null,
+    sigT0: 0,
+    pollTorqueTimer: null,
+    toastTimer: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg, isErr = false) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = isErr ? "toast err show" : "toast show";
+    clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  async function api(path, method = "GET", body = null) {
+    const opts = { method, headers: {} };
+    if (body !== null) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, opts);
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || res.statusText);
+    }
+    return data;
+  }
+
+  function currentNodeId() {
+    const v = parseInt($("nodeId").value, 10);
+    return Number.isFinite(v) ? Math.max(0, Math.min(63, v)) : 0;
+  }
+
+  function decodeFaults(mask) {
+    const m = mask >>> 0;
+    if (m === 0) return [];
+    const items = [];
+    if (m & 0x01) items.push("过压(0x01)");
+    if (m & 0x02) items.push("欠压(0x02)");
+    if (m & 0x04) items.push("过流(0x04)");
+    if (m & 0x08) items.push("未标定(0x08)");
+    if (m & ~0x0f) items.push(`未知(0x${(m & ~0x0f).toString(16).toUpperCase()})`);
+    return items;
+  }
+
+  // ---------- Connection & Commands ----------
+  function updateConnUi(st) {
+    app.connected = Boolean(st.connected);
+    app.mock = Boolean(st.mock);
+    if (st.spec) {
+      SPEC.kt = st.spec.kt_nm_per_a ?? SPEC.kt;
+      SPEC.gearRatio = st.spec.gear_ratio ?? SPEC.gearRatio;
+      SPEC.cpr = st.spec.encoder_cpr ?? SPEC.cpr;
+    }
+
+    const sel = $("ifaceSelect");
+    const prev = sel.value;
+    sel.innerHTML = "";
+    const ifaces = st.ifaces || [];
+    ifaces.forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.name;
+      const rateInfo = item.bitrate
+        ? ` · ${(item.bitrate / 1e6).toFixed(item.bitrate % 1e6 ? 2 : 0)}M${item.dbitrate ? `/${(item.dbitrate / 1e6).toFixed(0)}M` : ""}`
+        : "";
+      opt.textContent = `${item.name} (${item.state}${rateInfo})`;
+      sel.appendChild(opt);
+    });
+    if (ifaces.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "can0";
+      opt.textContent = "can0 (未检测到)";
+      sel.appendChild(opt);
+    } else if (prev && [...sel.options].some((o) => o.value === prev)) {
+      sel.value = prev;
+    }
+
+    const pill = $("connPill");
+    if (app.connected) {
+      pill.textContent = app.mock
+        ? "仿真模式"
+        : `${st.iface} · ${st.is_fd ? (st.brs ? "FD+BRS" : "FD") : "CAN2.0"}`;
+      pill.className = app.mock ? "pill warn" : "pill ok";
+    } else {
+      pill.textContent = "未连接";
+      pill.className = "pill";
+      stopSignalGen(false);
+    }
+
+    $("mockFaultBar").classList.toggle("hidden", !(app.connected && app.mock));
+
+    if (st.stats) {
+      updateBusRateUi(st.stats);
+    }
+  }
+
+  function updateBusRateUi(stats) {
+    const errPart = stats.err_frames ? ` · ERR ${stats.err_frames}` : "";
+    $("busRatePill").textContent = `${stats.rx_hz || 0} Hz · TX ${stats.tx_total || 0}${errPart}`;
+    $("busRatePill").className = stats.err_frames ? "pill err mono" : "pill mono";
+  }
+
+  async function refreshStatus() {
+    try {
+      const st = await api("/api/status");
+      updateConnUi(st);
+    } catch (e) {
+      showToast(`刷新状态失败: ${e.message}`, true);
+    }
+  }
+
+  async function connectCan(mock) {
+    try {
+      const st = await api("/api/connect", "POST", {
+        iface: $("ifaceSelect").value,
+        is_fd: $("fdChk").checked,
+        brs: $("brsChk").checked,
+        mock,
+      });
+      app.history.length = 0;
+      app.latestNode = null;
+      drawScope();
+      updateConnUi(st);
+      showToast(mock ? "已启动 CBA03 物理仿真器（上电默认未标定）" : `已连接到 ${st.iface}`);
+    } catch (e) {
+      showToast(`连接失败: ${e.message}`, true);
+    }
+  }
+
+  async function disconnectCan() {
+    stopSignalGen(false);
+    try {
+      const st = await api("/api/disconnect", "POST", {});
+      updateConnUi(st);
+      showToast("已断开总线连接");
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function sendCmd(cmd, params = {}, silent = false) {
+    try {
+      return await api("/api/command", "POST", {
+        node_id: currentNodeId(),
+        cmd,
+        params,
+      });
+    } catch (e) {
+      if (!silent) showToast(e.message, true);
+      return null;
+    }
+  }
+
+  async function emergencyStop() {
+    stopSignalGen(false);
+    await sendCmd("estop");
+    showToast("已触发急停 E-STOP (0x02)", true);
+  }
+
+  async function requestAxisState(state) {
+    if (state === 8) {
+      const n = app.latestNode;
+      if (n && !n.calibrated) {
+        showToast("提示：电机尚未标定，固件将拒绝闭环并置位未标定故障 (0x08)", true);
+      }
+      if ($("syncPosOnClosedChk").checked && n && Number.isFinite(n.pos_turns)) {
+        setPositionUiRotor(n.pos_turns);
+      }
+    }
+    if (state === 1) {
+      stopSignalGen(false);
+    }
+    await sendCmd("set_axis_state", { state });
+  }
+
+  // ---------- Frame Conversion & Setpoints ----------
+  function rotorToDisplay(kind, rotorVal) {
+    if (app.frame === "rotor") return rotorVal;
+    if (kind === "pos") return (rotorVal / SPEC.gearRatio) * 360.0; // output degrees
+    if (kind === "vel") return (rotorVal / SPEC.gearRatio) * 60.0;  // output RPM
+    if (kind === "trq") return rotorVal * SPEC.gearRatio;           // output Nm
+    return rotorVal;
+  }
+
+  function displayToRotor(kind, dispVal) {
+    if (app.frame === "rotor") return dispVal;
+    if (kind === "pos") return (dispVal / 360.0) * SPEC.gearRatio;
+    if (kind === "vel") return (dispVal / 60.0) * SPEC.gearRatio;
+    if (kind === "trq") return dispVal / SPEC.gearRatio;
+    return dispVal;
+  }
+
+  function updateSliderRanges() {
+    const maxVelDisp = rotorToDisplay("vel", app.velLimit);
+    const velSlider = $("velSlider");
+    velSlider.min = (-maxVelDisp).toFixed(2);
+    velSlider.max = maxVelDisp.toFixed(2);
+    velSlider.step = app.frame === "rotor" ? "0.1" : "1";
+
+    const maxTrqRotor = app.curLimit * SPEC.kt;
+    const maxTrqDisp = rotorToDisplay("trq", maxTrqRotor);
+    const trqSlider = $("trqSlider");
+    trqSlider.min = (-maxTrqDisp).toFixed(4);
+    trqSlider.max = maxTrqDisp.toFixed(4);
+    trqSlider.step = app.frame === "rotor" ? "0.002" : "0.02";
+
+    const posSlider = $("posSlider");
+    if (app.frame === "rotor") {
+      posSlider.min = "-18";
+      posSlider.max = "18";
+      posSlider.step = "0.05";
+      $("posUnitTitle").textContent = "目标位置 [转子圈 rev]";
+      $("velUnitTitle").textContent = "目标速度 [转子 rev/s]";
+      $("trqUnitTitle").textContent = "目标力矩 [转子 Nm]";
+    } else {
+      posSlider.min = "-720";
+      posSlider.max = "720";
+      posSlider.step = "1";
+      $("posUnitTitle").textContent = "目标位置 [输出轴角度 deg]";
+      $("velUnitTitle").textContent = "目标速度 [输出轴 RPM]";
+      $("trqUnitTitle").textContent = "目标力矩 [输出轴 Nm]";
+    }
+
+    refreshSetpointHints();
+  }
+
+  function setFrame(frame) {
+    if (app.frame === frame) return;
+    // Preserve physical rotor setpoints across frame switch
+    const rPos = displayToRotor("pos", Number($("posInput").value) || 0);
+    const rVel = displayToRotor("vel", Number($("velInput").value) || 0);
+    const rTrq = displayToRotor("trq", Number($("trqInput").value) || 0);
+    app.frame = frame;
+    $("frameRotor").classList.toggle("active", frame === "rotor");
+    $("frameOutput").classList.toggle("active", frame === "output");
+    updateSliderRanges();
+    setPositionUiRotor(rPos);
+    setVelocityUiRotor(rVel);
+    setTorqueUiRotor(rTrq);
+  }
+
+  function setPositionUiRotor(rotorRev) {
+    const disp = rotorToDisplay("pos", rotorRev);
+    const digits = app.frame === "rotor" ? 3 : 1;
+    $("posInput").value = disp.toFixed(digits);
+    $("posSlider").value = disp;
+    $("posValLbl").textContent = disp.toFixed(digits);
+    refreshSetpointHints();
+  }
+
+  function setVelocityUiRotor(rotorRevS) {
+    const disp = rotorToDisplay("vel", rotorRevS);
+    const digits = app.frame === "rotor" ? 2 : 1;
+    $("velInput").value = disp.toFixed(digits);
+    $("velSlider").value = disp;
+    $("velValLbl").textContent = disp.toFixed(digits);
+    refreshSetpointHints();
+  }
+
+  function setTorqueUiRotor(rotorNm) {
+    const disp = rotorToDisplay("trq", rotorNm);
+    const digits = app.frame === "rotor" ? 3 : 2;
+    $("trqInput").value = disp.toFixed(digits);
+    $("trqSlider").value = disp;
+    $("trqValLbl").textContent = disp.toFixed(digits);
+    refreshSetpointHints();
+  }
+
+  function refreshSetpointHints() {
+    const rPos = displayToRotor("pos", Number($("posInput").value) || 0);
+    const outDeg = (rPos / SPEC.gearRatio) * 360.0;
+    $("posProtoHint").textContent = `协议下发: ${rPos.toFixed(3)} rev · 输出轴 ${outDeg.toFixed(1)}°`;
+
+    const rVel = displayToRotor("vel", Number($("velInput").value) || 0);
+    $("velProtoHint").textContent = `协议下发: ${rVel.toFixed(2)} rev/s · 转子 ${(rVel * 60).toFixed(0)} RPM · 输出 ${((rVel * 60) / SPEC.gearRatio).toFixed(1)} RPM`;
+
+    const rTrq = displayToRotor("trq", Number($("trqInput").value) || 0);
+    const eqIq = rTrq / SPEC.kt;
+    $("trqProtoHint").textContent = `协议下发: ${rTrq.toFixed(3)} Nm · 等效 Iq ${eqIq.toFixed(2)} A · 输出 ${(rTrq * SPEC.gearRatio).toFixed(2)} Nm`;
+  }
+
+  function setCtrlMode(mode, sendToMotor = true) {
+    app.ctrlMode = mode;
+    $("tabPos").classList.toggle("active", mode === 3);
+    $("tabVel").classList.toggle("active", mode === 2);
+    $("tabTrq").classList.toggle("active", mode === 1);
+    $("panelPos").classList.toggle("hidden", mode !== 3);
+    $("panelVel").classList.toggle("hidden", mode !== 2);
+    $("panelTrq").classList.toggle("hidden", mode !== 1);
+    if (mode === 3 && app.latestNode && Number.isFinite(app.latestNode.pos_turns)) {
+      setPositionUiRotor(app.latestNode.pos_turns);
+    }
+    if (sendToMotor && app.connected) {
+      sendCmd("set_controller_mode", { control_mode: mode, input_mode: 1 });
+    }
+  }
+
+  function sendCurrentSetpoint(silent = false) {
+    if (app.ctrlMode === 3) {
+      const pos = displayToRotor("pos", Number($("posInput").value) || 0);
+      return sendCmd(
+        "set_input_pos",
+        {
+          pos,
+          vel_ff: Number($("posVelFf").value) || 0,
+          torque_ff: Number($("posTrqFf").value) || 0,
+        },
+        silent
+      );
+    }
+    if (app.ctrlMode === 2) {
+      const vel = displayToRotor("vel", Number($("velInput").value) || 0);
+      return sendCmd(
+        "set_input_vel",
+        {
+          vel,
+          torque_ff: Number($("velTrqFf").value) || 0,
+        },
+        silent
+      );
+    }
+    const torque = displayToRotor("trq", Number($("trqInput").value) || 0);
+    return sendCmd("set_input_torque", { torque }, silent);
+  }
+
+  function onSliderInput(kind) {
+    const val = Number($(`${kind}Slider`).value);
+    const digits = kind === "trq" ? (app.frame === "rotor" ? 3 : 2) : kind === "pos" ? (app.frame === "rotor" ? 3 : 1) : app.frame === "rotor" ? 2 : 1;
+    $(`${kind}Input`).value = val.toFixed(digits);
+    $(`${kind}ValLbl`).textContent = val.toFixed(digits);
+    refreshSetpointHints();
+
+    if ($("streamChk").checked && app.connected) {
+      const now = performance.now();
+      if (now - app.lastStreamMs >= 50) {
+        app.lastStreamMs = now;
+        sendCurrentSetpoint(true);
+      }
+    }
+  }
+
+  function onNumberInput(kind) {
+    const val = Number($(`${kind}Input`).value) || 0;
+    $(`${kind}Slider`).value = val;
+    const digits = kind === "trq" ? (app.frame === "rotor" ? 3 : 2) : kind === "pos" ? (app.frame === "rotor" ? 3 : 1) : app.frame === "rotor" ? 2 : 1;
+    $(`${kind}ValLbl`).textContent = val.toFixed(digits);
+    refreshSetpointHints();
+  }
+
+  // ---------- Signal Generator ----------
+  function startSignalGen() {
+    if (!app.connected) {
+      showToast("请先连接总线或启动仿真模式", true);
+      return;
+    }
+    app.sigT0 = performance.now();
+    $("sigBadge").textContent = "运行中";
+    $("sigBadge").className = "mini-tag live";
+    $("btnSigToggle").textContent = "停止激励";
+    $("btnSigToggle").className = "btn danger full";
+
+    app.sigTimer = setInterval(() => {
+      const elapsed = (performance.now() - app.sigT0) / 1000.0;
+      const wave = $("sigWave").value;
+      const amp = Number($("sigAmp").value) || 0;
+      const freq = Math.max(0.05, Math.min(5.0, Number($("sigFreq").value) || 0.5));
+      const center = Number($("sigCenter").value) || 0;
+      const phase = (elapsed * freq) % 1.0;
+
+      let unitWave = 0;
+      if (wave === "sine") {
+        unitWave = Math.sin(2.0 * Math.PI * phase);
+      } else if (wave === "square") {
+        unitWave = phase < 0.5 ? 1.0 : -1.0;
+      } else {
+        unitWave = phase < 0.25 ? phase * 4 : phase < 0.75 ? 2 - phase * 4 : phase * 4 - 4;
+      }
+
+      const rotorVal = center + amp * unitWave;
+      if (app.ctrlMode === 3) {
+        setPositionUiRotor(rotorVal);
+        sendCmd("set_input_pos", { pos: rotorVal, vel_ff: 0, torque_ff: 0 }, true);
+      } else if (app.ctrlMode === 2) {
+        setVelocityUiRotor(rotorVal);
+        sendCmd("set_input_vel", { vel: rotorVal, torque_ff: 0 }, true);
+      } else {
+        setTorqueUiRotor(rotorVal);
+        sendCmd("set_input_torque", { torque: rotorVal }, true);
+      }
+    }, 40); // 25 Hz
+  }
+
+  function stopSignalGen(notify = true) {
+    if (app.sigTimer !== null) {
+      clearInterval(app.sigTimer);
+      app.sigTimer = null;
+      if (notify) showToast("已停止动态激励");
+    }
+    $("sigBadge").textContent = "待机";
+    $("sigBadge").className = "mini-tag";
+    $("btnSigToggle").textContent = "启动激励（作用于当前控制模式）";
+    $("btnSigToggle").className = "btn full";
+  }
+
+  // ---------- Telemetry & Vernier ----------
+  function wrapUnit(x) {
+    const f = x - Math.floor(x);
+    return f < 0 ? f + 1 : f;
+  }
+
+  function updateVernierUi(rawPri, rawSec) {
+    const circ = 2 * Math.PI * 48; // 301.59
+    if (Number.isFinite(rawPri) && rawPri >= 0) {
+      const f = (rawPri % SPEC.cpr) / SPEC.cpr;
+      const deg = f * 360.0;
+      $("encPriDeg").textContent = `${deg.toFixed(2)}°`;
+      $("encPriRaw").textContent = `raw: ${rawPri} / ${SPEC.cpr}`;
+      $("dialPriArc").style.strokeDashoffset = (circ * (1 - f)).toFixed(2);
+      $("dialPriNeedle").style.transform = `rotate(${deg.toFixed(2)}deg)`;
+    }
+    if (Number.isFinite(rawSec) && rawSec >= 0) {
+      const f = (rawSec % SPEC.cpr) / SPEC.cpr;
+      const deg = f * 360.0;
+      $("encSecDeg").textContent = `${deg.toFixed(2)}°`;
+      $("encSecRaw").textContent = `raw: ${rawSec} / ${SPEC.cpr}`;
+      $("dialSecArc").style.strokeDashoffset = (circ * (1 - f)).toFixed(2);
+      $("dialSecNeedle").style.transform = `rotate(${deg.toFixed(2)}deg)`;
+    } else {
+      $("encSecDeg").textContent = "N/A";
+      $("encSecRaw").textContent = "副编未连接/错误";
+    }
+
+    if (Number.isFinite(rawPri) && Number.isFinite(rawSec) && rawPri >= 0 && rawSec >= 0) {
+      const f = rawPri / SPEC.cpr;
+      const s = wrapUnit((SPEC.cpr - rawSec) / SPEC.cpr); // sec_reversed = true
+      const delta = wrapUnit(s - f);
+      let rel = wrapUnit(delta - app.vernierZeroDelta);
+      if (rel >= 0.5) rel -= 1.0;
+      const turnsF = rel * 9.0;
+      const turns = Math.round(turnsF);
+      const residDeg = (turnsF - turns) * (360.0 / 9.0);
+
+      app.lastVernierDelta = delta;
+      $("verDelta").textContent = delta.toFixed(4);
+      $("verZero").textContent = app.vernierZeroDelta.toFixed(4);
+      $("verTurns").textContent = `${turns >= 0 ? "+" : ""}${turns} 圈`;
+      $("verResid").textContent = `${residDeg >= 0 ? "+" : ""}${residDeg.toFixed(2)}°`;
+    }
+  }
+
+  function updateNodeChips(nodes) {
+    const ids = Object.keys(nodes).sort((a, b) => Number(a) - Number(b));
+    const cur = String(currentNodeId());
+    const box = $("nodeChips");
+    const sig = ids.join(",") + "|" + cur;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.innerHTML = "";
+    ids.forEach((id) => {
+      const btn = document.createElement("button");
+      btn.className = id === cur ? "node-chip active" : "node-chip";
+      btn.textContent = `#${id}`;
+      btn.title = `切换到节点 ${id}`;
+      btn.onclick = () => {
+        $("nodeId").value = id;
+        updateRawArbId();
+        updateNodeChips(app.nodes);
+      };
+      box.appendChild(btn);
+    });
+  }
+
+  function updateTelemetryUi(payload) {
+    app.nodes = payload.nodes || {};
+    if (payload.stats) updateBusRateUi(payload.stats);
+    updateNodeChips(app.nodes);
+
+    const targetId = String(currentNodeId());
+    const n = app.nodes[targetId];
+    app.latestNode = n || null;
+
+    const hbPill = $("hbPill");
+    if (!n) {
+      hbPill.textContent = `节点 ${targetId}: 等待心跳`;
+      hbPill.className = "pill";
+      return;
+    }
+
+    const stateName = n.axis_state_name || "UNDEFINED";
+    const stateCn = STATE_CN[stateName] || stateName;
+    const age = (payload.ts || Date.now() / 1000) - (n.last_seen || 0);
+    const errMask = (n.axis_error || 0) >>> 0;
+
+    if (age < 1.0) {
+      hbPill.textContent = `节点 ${targetId}: ${stateCn}`;
+      hbPill.className = errMask ? "pill err" : n.axis_state === 8 ? "pill ok" : "pill warn";
+    } else {
+      hbPill.textContent = `节点 ${targetId}: 离线 (${age.toFixed(1)}s)`;
+      hbPill.className = "pill err";
+    }
+
+    // Stop signal generator automatically if motor faults or drops out of closed-loop
+    if (app.sigTimer !== null && (errMask !== 0 || n.axis_state === 1)) {
+      stopSignalGen(false);
+    }
+
+    // Stepper & Calibration tags
+    const cal = Boolean(n.calibrated);
+    const inCal = n.axis_state === 3 || n.axis_state === 7;
+    const inClosed = n.axis_state === 8;
+    $("stepUncal").className = !cal && !inCal ? "step warn" : "step done";
+    $("stepCal").className = inCal ? "step active" : cal ? "step done" : "step";
+    $("stepReady").className = cal && !inClosed && !inCal ? "step active" : inClosed ? "step done" : "step";
+    $("stepClosed").className = inClosed ? "step active" : "step";
+
+    const calTag = $("calStatusTag");
+    calTag.textContent = inCal ? "标定中..." : cal ? "已标定" : "未标定";
+    calTag.className = inCal ? "mini-tag live" : cal ? "mini-tag ok" : "mini-tag warn";
+
+    const kCalPill = $("kCalPill");
+    kCalPill.textContent = cal ? "已标定" : "未标定";
+    kCalPill.className = cal ? "mini-tag ok" : "mini-tag warn";
+
+    // Fault badges
+    const faults = decodeFaults(errMask);
+    const errHex = "0x" + errMask.toString(16).padStart(8, "0").toUpperCase();
+    $("faultStrip").className = errMask ? "fault-strip err" : "fault-strip ok";
+    $("faultBadges").textContent = errMask ? faults.join(" · ") : "无故障 (0x00)";
+    $("faultBadges").className = errMask ? "fault-badges red" : "fault-badges green";
+
+    $("kState").textContent = stateCn;
+    $("kState").style.color = errMask ? "var(--red)" : inClosed ? "var(--green)" : "var(--text)";
+    $("kErr").textContent = errMask ? `${errHex} ${faults[0]}` : `故障: ${errHex}`;
+    $("kErr").style.color = errMask ? "var(--red)" : "var(--text-muted)";
+
+    // Numeric telemetry
+    const pos = Number(n.pos_turns || 0);
+    const vel = Number(n.vel_turns_s || 0);
+    const iqM = Number(n.iq_measured_a || 0);
+    const iqS = Number(n.iq_setpoint_a || 0);
+    const vbus = Number(n.bus_voltage_v || 0);
+    const ibus = Number(n.bus_current_a || 0);
+    const hasCanTorque = n.torque_estimate_nm !== undefined;
+    const trq = hasCanTorque ? Number(n.torque_estimate_nm) : iqM * SPEC.kt;
+
+    $("kPos").textContent = pos.toFixed(3);
+    const outRev = pos / SPEC.gearRatio;
+    $("kPosOut").textContent = `输出: ${(outRev * 360).toFixed(1)}° (${outRev.toFixed(3)} rev)`;
+
+    $("kVel").textContent = vel.toFixed(3);
+    $("kVelRpm").textContent = `转子 ${(vel * 60).toFixed(0)} RPM · 输出 ${((vel * 60) / SPEC.gearRatio).toFixed(1)} RPM`;
+
+    $("kIq").textContent = iqM.toFixed(3);
+    $("kIqSet").textContent = `目标: ${iqS.toFixed(3)} A (限幅 ${app.curLimit.toFixed(1)}A)`;
+    const iqPct = Math.min(100, (Math.abs(iqM) / Math.max(app.curLimit, 0.5)) * 100);
+    $("kIqBar").style.width = `${iqPct.toFixed(1)}%`;
+
+    $("kTrq").textContent = `${trq.toFixed(3)} Nm`;
+    $("kTrqSrc").textContent = hasCanTorque ? "0x1C 实测" : "Iq×Kt";
+    $("kTrqSub").textContent = `输出: ${(trq * SPEC.gearRatio).toFixed(3)} Nm`;
+
+    $("kVbus").textContent = `${vbus.toFixed(2)} V`;
+    const pwr = vbus * ibus;
+    $("kIbus").textContent = `${ibus.toFixed(2)} A · ${pwr.toFixed(1)} W`;
+
+    // Live values in oscilloscope channel pills
+    $("chValPos").textContent = pos.toFixed(3);
+    $("chValVel").textContent = vel.toFixed(2);
+    $("chValIqM").textContent = iqM.toFixed(3);
+    $("chValIqS").textContent = iqS.toFixed(3);
+    $("chValTrq").textContent = trq.toFixed(3);
+    $("chValVbus").textContent = vbus.toFixed(2);
+
+    // Dual encoder dials
+    if (n.shadow_count !== undefined || n.count_in_cpr !== undefined) {
+      updateVernierUi(n.shadow_count, n.count_in_cpr);
+    }
+
+    // Scope buffer
+    if (!app.scopePaused) {
+      const ts = payload.ts || Date.now() / 1000;
+      app.history.push({ t: ts, pos, vel, iqM, iqS, trq, vbus });
+      const cutoff = ts - 32.0; // Keep up to 30s window + 2s margin
+      while (app.history.length > 2 && app.history[0].t < cutoff) {
+        app.history.shift();
+      }
+      drawScope();
+    }
+  }
+
+  // ---------- Oscilloscope (Independent Multi-Scale + Crosshair + CSV) ----------
+  function drawScope() {
+    const canvas = $("scope");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+
+    const targetW = Math.floor(rect.width * dpr);
+    const targetH = Math.floor(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const padL = 48 * dpr;
+    const padR = 14 * dpr;
+    const padT = 14 * dpr;
+    const padB = 22 * dpr;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Background grid
+    ctx.strokeStyle = "#162030";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const y = padT + (plotH / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= 10; i++) {
+      const x = padL + (plotW / 10) * i;
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + plotH);
+      ctx.stroke();
+    }
+
+    // Time axis labels
+    ctx.font = `${10.5 * dpr}px ui-monospace, monospace`;
+    ctx.fillStyle = "#64748b";
+    ctx.textAlign = "center";
+    const winSec = app.scopeWindowSec;
+    for (let i = 0; i <= 5; i++) {
+      const frac = i / 5;
+      const x = padL + plotW * frac;
+      const secAgo = -(winSec * (1 - frac));
+      ctx.fillText(i === 5 ? "0s" : `${secAgo.toFixed(0)}s`, x, h - 6 * dpr);
+    }
+
+    if (app.history.length < 2) {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#475569";
+      ctx.font = `${12 * dpr}px sans-serif`;
+      ctx.fillText("等待遥测数据流…（点击顶部「连接」或「仿真」）", padL + plotW / 2, padT + plotH / 2);
+      return;
+    }
+
+    const activeChs = CHANNELS.filter((c) => $(c.chk).checked);
+    if (!activeChs.length) return;
+
+    const tEnd = app.history[app.history.length - 1].t;
+    const tStart = tEnd - winSec;
+    const visible = app.history.filter((p) => p.t >= tStart - 0.1);
+    if (visible.length < 2) return;
+
+    // Compute per-channel or shared min/max
+    const ranges = {};
+    if (app.scopeScale === "shared") {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const p of visible) {
+        for (const ch of activeChs) {
+          const v = p[ch.key];
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+      }
+      if (hi - lo < 0.2) {
+        hi += 0.5;
+        lo -= 0.5;
+      }
+      const m = (hi - lo) * 0.1;
+      lo -= m;
+      hi += m;
+      activeChs.forEach((ch) => (ranges[ch.key] = { lo, hi }));
+
+      // Shared Y axis ticks
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#8b9bb4";
+      for (let i = 0; i <= 5; i++) {
+        const val = hi - ((hi - lo) / 5) * i;
+        const y = padT + (plotH / 5) * i + 3 * dpr;
+        ctx.fillText(val.toFixed(2), padL - 6 * dpr, y);
+      }
+
+      // Zero line if inside range
+      if (lo < 0 && hi > 0) {
+        const y0 = padT + ((hi - 0) / (hi - lo)) * plotH;
+        ctx.strokeStyle = "#334155";
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(padL, y0);
+        ctx.lineTo(padL + plotW, y0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else {
+      // Independent normalized auto-scale per channel (keeps Iq & Iq_set sharing scale when both enabled!)
+      const pairIq = activeChs.some((c) => c.key === "iqM") && activeChs.some((c) => c.key === "iqS");
+      for (const ch of activeChs) {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (const p of visible) {
+          const v = p[ch.key];
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+        const span = Math.max(hi - lo, ch.key === "trq" ? 0.04 : ch.key === "vbus" ? 1.0 : 0.4);
+        const mid = (hi + lo) / 2;
+        ranges[ch.key] = { lo: mid - span * 0.6, hi: mid + span * 0.6 };
+      }
+      if (pairIq) {
+        const lo = Math.min(ranges.iqM.lo, ranges.iqS.lo);
+        const hi = Math.max(ranges.iqM.hi, ranges.iqS.hi);
+        ranges.iqM = { lo, hi };
+        ranges.iqS = { lo, hi };
+      }
+
+      // Left margin labels for each active channel's top/bottom range
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText("100%", padL - 6 * dpr, padT + 4 * dpr);
+      ctx.fillText("50%", padL - 6 * dpr, padT + plotH / 2 + 4 * dpr);
+      ctx.fillText("0%", padL - 6 * dpr, padT + plotH + 3 * dpr);
+    }
+
+    // Plot curves
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, plotW, plotH);
+    ctx.clip();
+
+    for (const ch of activeChs) {
+      const { lo, hi } = ranges[ch.key];
+      const invSpan = 1.0 / (hi - lo);
+      ctx.strokeStyle = ch.color;
+      ctx.lineWidth = (ch.key === "iqS" ? 1.4 : 1.9) * dpr;
+      if (ch.key === "iqS") ctx.setLineDash([5 * dpr, 3 * dpr]);
+      ctx.beginPath();
+      visible.forEach((pt, idx) => {
+        const x = padL + ((pt.t - tStart) / winSec) * plotW;
+        const y = padT + (1 - (pt[ch.key] - lo) * invSpan) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // Interactive hover crosshair
+    const tooltip = $("scopeTooltip");
+    if (app.hoverX !== null && app.hoverX >= padL && app.hoverX <= padL + plotW) {
+      const tHover = tStart + ((app.hoverX - padL) / plotW) * winSec;
+      let nearest = visible[0];
+      let bestDist = Infinity;
+      for (const p of visible) {
+        const d = Math.abs(p.t - tHover);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = p;
+        }
+      }
+
+      const xLine = padL + ((nearest.t - tStart) / winSec) * plotW;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.lineWidth = 1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(xLine, padT);
+      ctx.lineTo(xLine, padT + plotH);
+      ctx.stroke();
+
+      let html = `<div style="color:#94a3b8;margin-bottom:4px;">t = ${(nearest.t - tEnd).toFixed(2)} s</div>`;
+      for (const ch of activeChs) {
+        const { lo, hi } = ranges[ch.key];
+        const yDot = padT + (1 - (nearest[ch.key] - lo) / (hi - lo)) * plotH;
+        ctx.fillStyle = ch.color;
+        ctx.beginPath();
+        ctx.arc(xLine, yDot, 3.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        html += `<div class="tt-row"><span style="color:${ch.color}">${ch.label}</span><b>${nearest[ch.key].toFixed(ch.digits)} ${ch.unit}</b></div>`;
+      }
+      tooltip.innerHTML = html;
+      tooltip.classList.remove("hidden");
+    } else {
+      tooltip.classList.add("hidden");
+    }
+  }
+
+  function exportScopeCsv() {
+    if (!app.history.length) {
+      showToast("示波器暂无数据可导出", true);
+      return;
+    }
+    const t0 = app.history[0].t;
+    const lines = ["time_s,pos_rev,vel_rev_s,iq_measured_a,iq_setpoint_a,torque_nm,vbus_v"];
+    for (const p of app.history) {
+      lines.push(
+        `${(p.t - t0).toFixed(4)},${p.pos.toFixed(5)},${p.vel.toFixed(5)},${p.iqM.toFixed(5)},${p.iqS.toFixed(5)},${p.trq.toFixed(5)},${p.vbus.toFixed(3)}`
+      );
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cba03_scope_${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已导出 ${app.history.length} 条波形采样`);
+  }
+
+  // ---------- CAN Bus Monitor ----------
+  function formatDecodedSummary(f) {
+    const d = f.decoded;
+    if (!d) return "";
+    if (d.action) return d.action;
+    if (d.query) return `QUERY ${d.query}`;
+    if (d.axis_state_name !== undefined) {
+      return `state=${d.axis_state_name} cal=${d.calibrated ? 1 : 0} err=0x${(d.axis_error >>> 0).toString(16)}`;
+    }
+    if (d.requested_state !== undefined) return `state=${d.requested_state} (${d.state_name})`;
+    if (d.control_mode !== undefined) return `mode=${d.control_mode_name} input=${d.input_mode}`;
+    if (d.pos_turns !== undefined && d.vel_turns_s !== undefined) {
+      return `pos=${d.pos_turns.toFixed(3)} rev, vel=${d.vel_turns_s.toFixed(2)} rev/s`;
+    }
+    if (d.pos_turns !== undefined) {
+      return `pos=${d.pos_turns.toFixed(3)} rev, vff=${(d.vel_ff || 0).toFixed(2)}, tff=${(d.torque_ff || 0).toFixed(3)}`;
+    }
+    if (d.vel_turns_s !== undefined) {
+      return `vel=${d.vel_turns_s.toFixed(2)} rev/s, tff=${(d.torque_ff || 0).toFixed(3)} Nm`;
+    }
+    if (d.torque_nm !== undefined) return `torque=${d.torque_nm.toFixed(4)} Nm`;
+    if (d.vel_limit_rev_s !== undefined) {
+      return `vlim=${d.vel_limit_rev_s.toFixed(2)} rev/s, ilim=${d.current_limit_a.toFixed(2)} A`;
+    }
+    if (d.iq_measured_a !== undefined) {
+      return `iq_set=${d.iq_setpoint_a.toFixed(3)} A, iq_meas=${d.iq_measured_a.toFixed(3)} A`;
+    }
+    if (d.bus_voltage_v !== undefined) {
+      return `Vbus=${d.bus_voltage_v.toFixed(2)} V, Ibus=${d.bus_current_a.toFixed(2)} A`;
+    }
+    if (d.shadow_count !== undefined) {
+      return `pri=${d.shadow_count}, sec=${d.count_in_cpr}`;
+    }
+    if (d.torque_estimate_nm !== undefined) {
+      return `tgt=${d.torque_target_nm.toFixed(4)} Nm, est=${d.torque_estimate_nm.toFixed(4)} Nm`;
+    }
+    return JSON.stringify(d);
+  }
+
+  function appendLogFrame(f) {
+    if (app.logPaused) return;
+    const dirFilter = $("logDirFilter").value;
+    if (dirFilter !== "ALL" && f.dir !== dirFilter) return;
+
+    const cmdNum = typeof f.cmd_id === "number" ? f.cmd_id : parseInt(f.cmd_id, 16);
+    const cmdFilter = $("logCmdFilter").value;
+    if (cmdFilter === "NO_FAST" && FAST_TLM_CMDS.has(cmdNum)) return;
+    if (cmdFilter === "CTRL" && !CTRL_CMDS.has(cmdNum)) return;
+
+    const box = $("logBox");
+    const row = document.createElement("div");
+    row.className = "log-row";
+
+    const d = new Date(f.ts * 1000);
+    const ms = String(d.getMilliseconds()).padStart(3, "0");
+    const ts = `${d.toTimeString().slice(0, 8)}.${ms.slice(0, 2)}`;
+    const flags = f.rtr ? "RTR" : f.fd ? (f.brs ? "FD+B" : "FD") : "CAN";
+    const summary = formatDecodedSummary(f);
+
+    row.innerHTML =
+      `<span class="dim">${ts}</span>` +
+      `<span class="${f.dir === "TX" ? "dir-tx" : "dir-rx"}">${f.dir}</span>` +
+      `<span>${f.arb_id}</span>` +
+      `<span>${f.cmd_name}</span>` +
+      `<span class="dim">${flags}[${f.len}]</span>` +
+      `<span>${f.hex || "--"}</span>` +
+      `<span class="summary">${summary}</span>`;
+
+    box.appendChild(row);
+    while (box.children.length > 220) {
+      box.removeChild(box.firstChild);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ---------- Protocol Reference & Raw Builder ----------
+  function parseIntAuto(str) {
+    const s = String(str || "").trim();
+    if (!s) return 0;
+    return s.toLowerCase().startsWith("0x") ? parseInt(s, 16) : parseInt(s, 10);
+  }
+
+  function updateRawArbId() {
+    const nid = currentNodeId();
+    const cmd = parseIntAuto($("rawCmdHex").value) & 0x1f;
+    const arb = ((nid & 0x3f) << 5) | cmd;
+    $("rawArbId").value = `0x${arb.toString(16).toUpperCase().padStart(3, "0")}`;
+  }
+
+  function initProtocolTable() {
+    const tbody = $("protoTableBody");
+    tbody.innerHTML = "";
+    PROTO_DOCS.forEach((item) => {
+      const tr = document.createElement("tr");
+      const cmdHex = `0x${item.cmd.toString(16).toUpperCase().padStart(2, "0")}`;
+      tr.innerHTML =
+        `<td class="mono cyan">${cmdHex}</td>` +
+        `<td class="mono">${item.name}</td>` +
+        `<td>${item.dir}</td>` +
+        `<td>${item.fmt}</td>` +
+        `<td class="mono dim">${item.hex || "(0B)"}</td>`;
+      tr.title = "点击填充到原始帧发送器";
+      tr.onclick = () => {
+        $("rawCmdHex").value = cmdHex;
+        $("rawDataHex").value = item.hex;
+        updateRawArbId();
+        showToast(`已填充 ${item.name} (${cmdHex})`);
+      };
+      tbody.appendChild(tr);
+    });
+  }
+
+  function switchDeck(tab) {
+    $("deckTabLog").classList.toggle("active", tab === "log");
+    $("deckTabEnc").classList.toggle("active", tab === "enc");
+    $("deckTabProto").classList.toggle("active", tab === "proto");
+    $("deckLog").classList.toggle("hidden", tab !== "log");
+    $("deckEnc").classList.toggle("hidden", tab !== "enc");
+    $("deckProto").classList.toggle("hidden", tab !== "proto");
+    $("logTools").classList.toggle("hidden", tab !== "log");
+  }
+
+  // ---------- Event Wiring ----------
+  function bindEvents() {
+    $("btnRefreshIfaces").onclick = refreshStatus;
+    $("btnConnect").onclick = () => connectCan(false);
+    $("btnMock").onclick = () => connectCan(true);
+    $("btnDisconnect").onclick = disconnectCan;
+    $("btnEstop").onclick = emergencyStop;
+    $("btnClearErrors").onclick = async () => {
+      await sendCmd("clear_errors");
+      showToast("已发送清除故障指令 (0x18)");
+    };
+
+    $("nodeId").addEventListener("input", () => {
+      updateRawArbId();
+      updateNodeChips(app.nodes);
+    });
+
+    // Axis state buttons
+    $("btnStateIdle").onclick = () => requestAxisState(1);
+    $("btnStateClosed").onclick = () => requestAxisState(8);
+    $("btnStateFullCal").onclick = () => requestAxisState(3);
+    $("btnStateEncCal").onclick = () => requestAxisState(7);
+
+    // Mock fault injection
+    document.querySelectorAll("[data-inject-fault]").forEach((btn) => {
+      btn.onclick = async () => {
+        const mask = Number(btn.dataset.injectFault);
+        try {
+          await api("/api/mock/fault", "POST", { fault_mask: mask });
+          showToast(`已注入仿真故障 0x0${mask}`, true);
+        } catch (e) {
+          showToast(e.message, true);
+        }
+      };
+    });
+
+    // Frame & mode tabs
+    $("frameRotor").onclick = () => setFrame("rotor");
+    $("frameOutput").onclick = () => setFrame("output");
+    $("tabPos").onclick = () => setCtrlMode(3, true);
+    $("tabVel").onclick = () => setCtrlMode(2, true);
+    $("tabTrq").onclick = () => setCtrlMode(1, true);
+
+    // Sliders & number inputs
+    ["pos", "vel", "trq"].forEach((k) => {
+      $(`${k}Slider`).addEventListener("input", () => onSliderInput(k));
+      $(`${k}Input`).addEventListener("input", () => onNumberInput(k));
+    });
+
+    $("btnSendPos").onclick = () => sendCurrentSetpoint(false);
+    $("btnSendVel").onclick = () => sendCurrentSetpoint(false);
+    $("btnSendTrq").onclick = () => sendCurrentSetpoint(false);
+
+    $("btnSyncCurPos").onclick = () => {
+      const cur = app.latestNode ? Number(app.latestNode.pos_turns || 0) : 0;
+      setPositionUiRotor(cur);
+      sendCurrentSetpoint(false);
+      showToast(`已同步当前位置 ${cur.toFixed(3)} rev`);
+    };
+
+    $("btnZeroPos").onclick = () => {
+      setPositionUiRotor(0);
+      sendCurrentSetpoint(false);
+    };
+    $("btnZeroVel").onclick = () => {
+      setVelocityUiRotor(0);
+      sendCurrentSetpoint(false);
+    };
+    $("btnZeroTrq").onclick = () => {
+      setTorqueUiRotor(0);
+      sendCurrentSetpoint(false);
+    };
+
+    // Quick jog / presets
+    document.querySelectorAll("[data-jog]").forEach((btn) => {
+      btn.onclick = () => {
+        const deltaRev = Number(btn.dataset.jog);
+        const curRotor = displayToRotor("pos", Number($("posInput").value) || 0);
+        setPositionUiRotor(curRotor + deltaRev);
+        sendCurrentSetpoint(false);
+      };
+    });
+
+    document.querySelectorAll("[data-vel]").forEach((btn) => {
+      btn.onclick = () => {
+        setVelocityUiRotor(Number(btn.dataset.vel));
+        sendCurrentSetpoint(false);
+      };
+    });
+
+    document.querySelectorAll("[data-trq]").forEach((btn) => {
+      btn.onclick = () => {
+        setTorqueUiRotor(Number(btn.dataset.trq));
+        sendCurrentSetpoint(false);
+      };
+    });
+
+    // Signal generator
+    $("btnSigUseCur").onclick = () => {
+      if (!app.latestNode) return;
+      const val =
+        app.ctrlMode === 3
+          ? Number(app.latestNode.pos_turns || 0)
+          : app.ctrlMode === 2
+          ? Number(app.latestNode.vel_turns_s || 0)
+          : Number(app.latestNode.iq_measured_a || 0) * SPEC.kt;
+      $("sigCenter").value = val.toFixed(3);
+    };
+
+    $("btnSigToggle").onclick = () => {
+      if (app.sigTimer !== null) stopSignalGen(true);
+      else startSignalGen();
+    };
+
+    // Limits & telemetry queries
+    $("btnApplyLimits").onclick = async () => {
+      const vlim = Math.max(SPEC.velLimitMin, Math.min(SPEC.velLimitMax, Number($("velLimit").value) || 33.42));
+      const ilim = Math.max(SPEC.curLimitMin, Math.min(SPEC.curLimitMax, Number($("curLimit").value) || 4.0));
+      $("velLimit").value = vlim.toFixed(2);
+      $("curLimit").value = ilim.toFixed(2);
+      app.velLimit = vlim;
+      app.curLimit = ilim;
+      updateSliderRanges();
+      const res = await sendCmd("set_limits", { vel_limit: vlim, current_limit: ilim });
+      if (res) showToast(`已应用限幅: ${vlim.toFixed(2)} rev/s, ${ilim.toFixed(2)} A`);
+    };
+
+    document.querySelectorAll("[data-query]").forEach((btn) => {
+      btn.onclick = () => {
+        const qid = Number(btn.dataset.query);
+        sendCmd("query", { cmd_id: qid, rtr: !$("fdChk").checked });
+      };
+    });
+
+    $("pollTorqueChk").addEventListener("change", (e) => {
+      if (app.pollTorqueTimer) {
+        clearInterval(app.pollTorqueTimer);
+        app.pollTorqueTimer = null;
+      }
+      if (e.target.checked) {
+        app.pollTorqueTimer = setInterval(() => {
+          if (app.connected) {
+            sendCmd("query", { cmd_id: 0x1c, rtr: !$("fdChk").checked }, true);
+          }
+        }, 200);
+      }
+    });
+
+    // Oscilloscope controls
+    $("scopeWindow").addEventListener("change", (e) => {
+      app.scopeWindowSec = Number(e.target.value) || 10;
+      drawScope();
+    });
+    $("scopeScale").addEventListener("change", (e) => {
+      app.scopeScale = e.target.value;
+      drawScope();
+    });
+    $("btnScopePause").onclick = () => {
+      app.scopePaused = !app.scopePaused;
+      $("btnScopePause").textContent = app.scopePaused ? "恢复" : "暂停";
+    };
+    $("btnScopeClear").onclick = () => {
+      app.history.length = 0;
+      drawScope();
+    };
+    $("btnScopeCsv").onclick = exportScopeCsv;
+    CHANNELS.forEach((ch) => $(ch.chk).addEventListener("change", drawScope));
+
+    const canvas = $("scope");
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      app.hoverX = (e.clientX - rect.left) * dpr;
+      drawScope();
+    });
+    canvas.addEventListener("mouseleave", () => {
+      app.hoverX = null;
+      drawScope();
+    });
+
+    // Deck tabs & tools
+    $("deckTabLog").onclick = () => switchDeck("log");
+    $("deckTabEnc").onclick = () => switchDeck("enc");
+    $("deckTabProto").onclick = () => switchDeck("proto");
+
+    $("btnLogPause").onclick = () => {
+      app.logPaused = !app.logPaused;
+      $("btnLogPause").textContent = app.logPaused ? "恢复" : "暂停";
+    };
+    $("btnLogClear").onclick = () => {
+      $("logBox").innerHTML = "";
+    };
+
+    $("btnLatchVernier").onclick = () => {
+      if (Number.isFinite(app.lastVernierDelta)) {
+        app.vernierZeroDelta = app.lastVernierDelta;
+        $("verZero").textContent = app.vernierZeroDelta.toFixed(4);
+        showToast(`已锁存韦尼尔零点 δ₀ = ${app.vernierZeroDelta.toFixed(4)}`);
+      }
+    };
+
+    $("rawCmdHex").addEventListener("input", updateRawArbId);
+    $("btnSendRaw").onclick = async () => {
+      try {
+        const arb_id = parseIntAuto($("rawArbId").value);
+        const data_hex = $("rawDataHex").value;
+        const is_rtr = $("rawRtrChk").checked;
+        await api("/api/raw", "POST", {
+          arb_id,
+          data_hex,
+          is_fd: $("fdChk").checked,
+          brs: $("brsChk").checked,
+          is_rtr,
+        });
+        showToast(`已发送原始帧 ${$("rawArbId").value}`);
+      } catch (e) {
+        showToast(`发送失败: ${e.message}`, true);
+      }
+    };
+
+    // Global safety shortcut: Space / Escape -> E-STOP (unless typing in input/select)
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.code === "Escape" || (e.code === "Space" && !typing)) {
+        if (app.connected) {
+          e.preventDefault();
+          emergencyStop();
+        }
+      }
+    });
+
+    window.addEventListener("resize", drawScope);
+  }
+
+  // ---------- SSE Connection ----------
+  function startStream() {
+    const es = new EventSource("/api/stream");
+    es.addEventListener("status", (e) => updateConnUi(JSON.parse(e.data)));
+    es.addEventListener("telemetry", (e) => updateTelemetryUi(JSON.parse(e.data)));
+    es.addEventListener("frame", (e) => appendLogFrame(JSON.parse(e.data)));
+    es.onerror = () => {
+      $("connPill").textContent = "重连中…";
+      $("connPill").className = "pill warn";
+    };
+  }
+
+  // ---------- Bootstrap ----------
+  initProtocolTable();
+  updateSliderRanges();
+  updateRawArbId();
+  bindEvents();
+  refreshStatus();
+  startStream();
+  drawScope();
+})();
+
+  </script>
+</body>
+</html>

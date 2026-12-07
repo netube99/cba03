@@ -32,7 +32,7 @@ drivers/            被动式外设驱动（kth7823 双磁编与韦尼尔解算�
 middleware/         foc_math、foc_ctrl、can_proto（ODrive CANSimple）、kv
 tests/              宿主机单元测试与闭环电机动力学仿真
 third_party/        只读官方 N32H47x_48x SDK v1.0.0 与 CMSIS DFP 包
-tools/              keel check.py（格式、分层边界、clang-tidy、CI 构建测试矩阵）
+tools/              keel check.py 与零依赖网页控制台（cansimple_web）
 ```
 
 硬件倒推参考文档：[CBA03_硬件倒推参考手册.md](./CBA03_硬件倒推参考手册.md)。
@@ -91,6 +91,18 @@ cmake --build --preset cba03 --target flash
 | `0x017` | `Get_Bus_Voltage_Current` | TX (10 Hz) / 查询 | `bus_voltage (f32, V)`，`bus_current (f32, A)` |
 | `0x018` | `Clear_Errors` | RX | 清除锁存故障标志 |
 | `0x01C` | `Get_Torques` | 查询 | `torque_target (f32, Nm)`，`torque_estimate (f32, Nm)` |
+
+### 网页控制台（零依赖）
+
+内置零第三方依赖的 Python SocketCAN FD 网页控制台（[tools/cansimple_web/](./tools/cansimple_web/)），支持状态机与标定引导、转子/输出轴（9:1）双坐标系控制、动态激励发生器、多通道独立量程示波器与 CSV 导出、30:27 韦尼尔双磁编监视、CAN 报文监控及原始帧调试：
+
+```bash
+# 连接实际 SocketCAN 接口（默认监听 0.0.0.0:8785）
+python3 tools/cansimple_web/server.py --iface can0
+
+# 无硬件启动内置物理仿真模式
+python3 tools/cansimple_web/server.py --mock
+```
 
 ## 实机测试指标（24 V 台架）
 
