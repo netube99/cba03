@@ -9,13 +9,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository with submodules
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Fetch opt-in AT32L021 demo SDK for reference board verification
-        run: git submodule update --init --checkout third_party/at32l021_sdk
 
       - name: Install toolchain and static analysis tools
         run: |
