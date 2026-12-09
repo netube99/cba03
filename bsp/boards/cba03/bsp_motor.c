@@ -1,3 +1,4 @@
+#include "bsp/bsp.h"
 #include "bsp/bsp_motor.h"
 #include "board_rev_cfg.h"
 #include "core/osal.h"
@@ -407,6 +408,12 @@ keel_err_t bsp_motor_start(bsp_foc_isr_cb_t cb)
 void bsp_motor_stop(void)
 {
     ATIM1->BKDT &= ~(TIM_BKDT_AOEN | TIM_BKDT_MOEN);
+}
+
+void bsp_fault_emergency_hook(void)
+{
+    /* Immediately cut power-stage gates before fault persistence and reset. */
+    bsp_motor_stop();
 }
 
 uint32_t bsp_motor_isr_count(void)

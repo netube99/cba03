@@ -23,6 +23,7 @@ typedef enum
 typedef struct
 {
     bsp_fault_type_t type;
+    uint16_t owner_fw_id;
     uint32_t pc;
     uint32_t ra;
     uint32_t sp;
@@ -34,6 +35,8 @@ typedef struct
 
 /**
  * @brief Stage 1: Clock tree, monotonic timebase, and early memory/watchdog setup.
+ * @note  Provided by optional board module 'stage_default'. Non-linear targets may
+ *        call individual board primitives instead.
  */
 CORE_NODISCARD keel_err_t bsp_stage1_early_init(void);
 
@@ -70,10 +73,22 @@ const char *bsp_clock_desc(void);
 const char *bsp_reset_reason(void);
 
 /**
+ * @brief Inspect the saved fault record without clearing it (used by Bootloader).
+ * @return true if a valid fault record is present.
+ */
+bool bsp_peek_fault(bsp_fault_info_t *out_info);
+
+/**
  * @brief Retrieve and clear the saved fault record from the previous boot, if any.
  * @return true if a valid fault record was present.
  */
 bool bsp_last_fault(bsp_fault_info_t *out_info);
+
+/**
+ * @brief Explicitly enable or reconfigure the hardware watchdog timer.
+ * @param timeout_ms Desired timeout in milliseconds (0 = leave disabled).
+ */
+CORE_NODISCARD keel_err_t bsp_watchdog_init(uint32_t timeout_ms);
 
 /**
  * @brief Reload the hardware watchdog timer if enabled by the board.

@@ -32,6 +32,14 @@ keel_err_t cortex_m_systick_init(void)
     return KEEL_OK;
 }
 
+void cortex_m_systick_deinit(void)
+{
+    SysTick->CTRL = 0u;
+    SysTick->LOAD = 0u;
+    SysTick->VAL = 0u;
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+}
+
 uint32_t osal_port_tick_ms(void)
 {
     return g_tick_ms;

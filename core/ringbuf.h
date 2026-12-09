@@ -52,11 +52,17 @@ void ringbuf_clear(ringbuf_t *rb);
 
 /**
  * @brief Return the number of bytes currently available to read.
+ * @note  Exact conservative lower bound when called by the consumer.
+ *        When called by a third-party observer, returns a non-underflowing
+ *        bounded snapshot in [0, capacity] (may overestimate under heavy preemption).
  */
 size_t ringbuf_avail(const ringbuf_t *rb);
 
 /**
  * @brief Return the number of free bytes available to write.
+ * @note  Exact conservative lower bound when called by the producer.
+ *        When called by a third-party observer, returns a non-underflowing
+ *        bounded snapshot in [0, capacity] (may underestimate under heavy preemption).
  */
 size_t ringbuf_free(const ringbuf_t *rb);
 

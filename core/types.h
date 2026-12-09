@@ -7,10 +7,12 @@
 #include <stdint.h>
 
 #if defined(__cplusplus)
-static_assert(CHAR_BIT == 8, "keel requires 8-bit char targets (CHAR_BIT == 8)");
+#define CORE_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
 #else
-_Static_assert(CHAR_BIT == 8, "keel requires 8-bit char targets (CHAR_BIT == 8)");
+#define CORE_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
 #endif
+
+CORE_STATIC_ASSERT(CHAR_BIT == 8, "keel requires 8-bit char targets (CHAR_BIT == 8)");
 
 #ifndef ARRAY_SIZE
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))

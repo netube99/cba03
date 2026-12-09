@@ -1,4 +1,4 @@
-#include "app/app.h"
+#include "core/entry.h"
 
 #include <errno.h>
 #include <stdbool.h>
@@ -49,5 +49,5 @@ int main(int argc, char **argv)
         }
     }
 
-    return app_run(cycles);
+    return keel_target_run(cycles);
 }

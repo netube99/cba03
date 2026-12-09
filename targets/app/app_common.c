@@ -1,5 +1,6 @@
-#include "app/app_common.h"
+#include "targets/app/app_common.h"
 #include "bsp/bsp.h"
+#include "bsp/bsp_boot.h"
 
 #include "core/assert.h"
 #include "core/err.h"
@@ -40,6 +41,8 @@ static void app_print_fw_info(void)
     const fw_info_t *info = fw_info_get();
 
     LOG_I(APP_TAG, "=== Firmware Metadata ===");
+    LOG_I(APP_TAG, "Target: %s (fw_id=%u, origin=0x%08lX)", info->target, (unsigned int)info->fw_id,
+          (unsigned long)info->image_origin);
     LOG_I(APP_TAG, "Board : %s (rev %s) v%u.%u.%u", info->board, info->board_rev,
           (unsigned int)info->ver_major, (unsigned int)info->ver_minor,
           (unsigned int)info->ver_patch);
@@ -68,6 +71,7 @@ keel_err_t app_boot_stages_1_to_3(void)
     keel_err_t err = KEEL_OK;
     bsp_fault_info_t fault = {
         .type = BSP_FAULT_NONE,
+        .owner_fw_id = 0u,
         .pc = 0u,
         .ra = 0u,
         .sp = 0u,
@@ -99,9 +103,11 @@ keel_err_t app_boot_stages_1_to_3(void)
     LOG_I(APP_TAG, "Clock : %s", bsp_clock_desc());
     if (bsp_last_fault(&fault))
     {
-        LOG_W(APP_TAG, "Prev fault: %s pc=0x%08lX ra=0x%08lX sp=0x%08lX sr=0x%08lX err=%s",
-              app_fault_type_str(fault.type), (unsigned long)fault.pc, (unsigned long)fault.ra,
-              (unsigned long)fault.sp, (unsigned long)fault.status, keel_err_str(fault.err));
+        LOG_W(APP_TAG,
+              "Prev fault (fw_id=%u): %s pc=0x%08lX ra=0x%08lX sp=0x%08lX sr=0x%08lX err=%s",
+              (unsigned int)fault.owner_fw_id, app_fault_type_str(fault.type),
+              (unsigned long)fault.pc, (unsigned long)fault.ra, (unsigned long)fault.sp,
+              (unsigned long)fault.status, keel_err_str(fault.err));
         if ((fault.aux[0] != 0u) || (fault.aux[1] != 0u) || (fault.aux[2] != 0u) ||
             (fault.aux[3] != 0u))
         {
@@ -121,6 +127,7 @@ keel_err_t app_boot_stages_1_to_3(void)
         return err;
     }
     LOG_I(APP_TAG, "[Stage 3] Board devices ready");
+    bsp_boot_confirm_image();
 
     return KEEL_OK;
 }

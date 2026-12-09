@@ -2,10 +2,45 @@
 #include "core/types.h"
 
 #include <errno.h>
+#include <stddef.h>
 #include <sys/stat.h>
 
 /* Reason: fixed newlib-nano no-heap syscall ABI stubs for embedded targets */
 /* NOLINTBEGIN(cert-dcl37-c,readability-identifier-naming,readability-non-const-parameter) */
+#if defined(KEEL_NOHEAP_LINK_REJECT) && (KEEL_NOHEAP_LINK_REJECT == 1)
+extern CORE_NORETURN void keel_error_dynamic_heap_is_forbidden(void);
+void *__wrap_malloc(size_t size);
+void *__wrap_calloc(size_t nmemb, size_t size);
+void *__wrap_realloc(void *ptr, size_t size);
+void __wrap_free(void *ptr);
+
+void *__wrap_malloc(size_t size)
+{
+    UNUSED(size);
+    keel_error_dynamic_heap_is_forbidden();
+}
+
+void *__wrap_calloc(size_t nmemb, size_t size)
+{
+    UNUSED(nmemb);
+    UNUSED(size);
+    keel_error_dynamic_heap_is_forbidden();
+}
+
+void *__wrap_realloc(void *ptr, size_t size)
+{
+    UNUSED(ptr);
+    UNUSED(size);
+    keel_error_dynamic_heap_is_forbidden();
+}
+
+void __wrap_free(void *ptr)
+{
+    UNUSED(ptr);
+    keel_error_dynamic_heap_is_forbidden();
+}
+#endif
+
 void _exit(int status);
 int _close(int fd);
 int _fstat(int fd, struct stat *st);
@@ -78,7 +113,7 @@ void *_sbrk(int incr)
 {
     UNUSED(incr);
     errno = ENOMEM;
-    return (void *)-1;
+    bsp_fatal(KEEL_ERR_NO_MEM);
 }
 
 int _write(int fd, char *ptr, int len)

@@ -9,12 +9,6 @@ extern "C"
 {
 #endif
 
-#if defined(__cplusplus)
-#define CORE_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
-#else
-#define CORE_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
-#endif
-
 /**
  * @brief Callback invoked when @ref CORE_ASSERT fails.
  */

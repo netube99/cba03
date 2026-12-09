@@ -15,22 +15,6 @@ target_link_libraries(keel_unit_tests
         keel_core
 )
 
-# Boot-contract test links only app_common.c so adding board-domain bsp_*.h APIs
-# to app/ never forces a third set of stubs here.
-add_executable(keel_app_contract_tests
-    test_app_contract.c
-    ${CMAKE_SOURCE_DIR}/app/app_common.c
-)
-
-target_link_libraries(keel_app_contract_tests
-    PRIVATE
-        project_warnings
-        keel_arch_flags
-        keel_mcu
-        ${BOARD_RTOS_LIBS}
-        keel_core
-)
-
 add_executable(keel_foc_tests
     test_foc.c
 )
@@ -49,7 +33,12 @@ target_link_libraries(keel_foc_tests
 
 add_test(NAME unit_tests COMMAND keel_unit_tests)
 add_test(NAME foc_tests COMMAND keel_foc_tests)
-add_test(NAME app_contract_tests COMMAND keel_app_contract_tests)
+
+# Target-specific host contract / lifecycle tests (optional per target)
+if(EXISTS "${KEEL_TARGET_DIR}/tests.cmake")
+    include("${KEEL_TARGET_DIR}/tests.cmake")
+endif()
+
 add_test(NAME host_sim_valid_cycles
     COMMAND $<TARGET_FILE:firmware> --cycles=1
 )

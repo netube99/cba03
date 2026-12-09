@@ -50,7 +50,9 @@ ${KEEL_OSAL_MUTEX_BLOCK}
 ${KEEL_OSAL_SEM_BLOCK}")
 endif()
 
-file(WRITE "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h.tmp"
+file(CONFIGURE
+    OUTPUT "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h"
+    CONTENT
 "#ifndef KEEL_OSAL_CFG_H
 #define KEEL_OSAL_CFG_H
 
@@ -59,11 +61,7 @@ file(WRITE "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h.tmp"
 ${KEEL_OSAL_CFG_BODY}
 
 #endif /* KEEL_OSAL_CFG_H */
-")
-
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h.tmp"
-            "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h"
+"
+    @ONLY
+    NEWLINE_STYLE LF
 )
-file(REMOVE "${KEEL_OSAL_CFG_DIR}/keel_osal_cfg.h.tmp")

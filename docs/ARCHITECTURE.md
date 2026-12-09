@@ -1,83 +1,146 @@
-# Architecture & Evolution Guide
+# Architecture & Engineering Governance Guide
 
-## 1. Design Philosophy
+## 1. System Positioning & Guiding Philosophy
 
-This firmware skeleton (`keel`) is governed by **Restrained Minimalism & Practical Quality** — achieving rock-solid embedded reliability through the **smallest necessary mechanism**, without global HAL bloat, heavy RTOS lock-in, or ceremonial tooling/compliance sprawl:
+`keel` is an **Embedded MCU Software Development & Engineering Management System** for 32-bit MCUs. It provides a unified engineering backbone governing repository organization, hardware/OS decoupling, single- and multi-firmware lifecycles, reproducible builds, and automated quality verification across the full lifespan of mass-produced hardware.
 
-0. **Restraint Over Ceremony (Supreme Rule)**:
-   - Every abstraction, build option, preset, and check must earn its keep by preventing a real hardware, concurrency, or coupling failure.
-   - Prefer native compiler/linker guarantees (`-Werror`, `-Wstack-usage`, target-scoped CMake includes/macros, `keel_newlib_noheap`, `--gc-sections`) over custom Python wrapper frameworks, virtual boards, custom OTA binary patchers, or redundant budget scripts.
-   - **Never** add features solely for "certification optics" or speculative future requirements; when a product genuinely needs a bootloader packer, external simulator, or compliance pack, add it in that product repository, not the universal starter skeleton.
-1. **Libraries over Frameworks**: Vendor SDKs, CMSIS, and external packs live in `third_party/` as strictly read-only dependencies. Startup and control flow belong to this repository.
-2. **Compile-Time over Run-Time**: No dynamic device trees, string device lookups, or `malloc` registries. Hardware topology and peripheral instances are bound via static descriptors and injected `ops` tables.
-3. **No Global HAL — Self-Contained Driver `ops` (Dependency Inversion)**:
-   - Rather than maintaining a universal `hal/` wrapper that lags behind MCU-specific features (DMA + IDLE ping-pong, EXTI triggers, low-power Stop modes, FOC timer/ADC chains), **each reusable driver under `drivers/` defines its own minimal `*_ops_t` callback contract** (following the FatFs / LittleFS / LVGL pattern).
-   - `bsp/` implements hardware directly against the native vendor SDK and injects those callbacks into `drivers/` instances — zero extra translation layer, zero lowest-common-denominator loss, and `drivers/` files remain 100% standalone reusable assets.
-4. **5-Layer Flat Unidirectional DAG**:
-   ```text
-   app/         ──┬──> bsp/bsp.h, bsp/bsp_*.h (hardware-free board contracts)
-                  ├──> middleware/
-                  ├──> drivers/
-                  └──> core/
+Every architectural choice in `keel` is governed by three principles — **Restrained, Practical, Disciplined (克制、务实、规范)**:
 
-   middleware/  ──> drivers/, core/
-   drivers/     ──> core/
+1. **Restrained (克制)**:
+   - Use the **smallest necessary mechanism** that solves a real engineering failure mode.
+   - Rely on compiler, linker, and CMake physics (`-Werror`, `-Wstack-usage`, `--gc-sections`, `MEMORY`/`ASSERT`, `keel_newlib_noheap`, target-scoped visibility) rather than custom Python build frameworks, global HAL layers, virtual boards, or one-size-fits-all OTA packers.
+   - Never add speculative abstractions or compliance theater; product-specific packs belong in the product repository, not the universal system.
+2. **Practical (务实)**:
+   - Design around real production hardware realities: field-frozen bootloaders vs. multi-year App OTA iterations, Standby SRAM power-loss, VTOR clobber in read-only vendor SDKs, strong ISR retention under `--gc-sections`, hard real-time interrupts, and zero-overhead single-firmware fallback.
+   - Prefer **libraries over frameworks** (vendor SDKs and RTOS stay strictly read-only in `third_party/`; startup and control flow belong to this repository) and **compile-time over run-time** (static allocation, static descriptors, zero `malloc` registries).
+3. **Disciplined (规范)**:
+   - Every architectural boundary must be **machine-verifiable** rather than enforced only by prose: BARR-C:2018 formatting, `clang-tidy`, strict horizontal/vertical `#include` whitelists (`tools/check.py`), ABI golden-byte tests, and zero vendor GUI code-generator backdoors.
 
-   bsp/bsp*.h          ──> drivers/, core/
-   bsp/boards/<board>/ ──> bsp/bsp*.h, drivers/, bsp/mcu/<mcu>/, core/
-   bsp/mcu/<mcu>/      ──> core/, third_party/
-   bsp/rtos/<rtos>/    ──> core/, third_party/
-   ```
-   - `core/` provides zero-hardware C17 primitives (`types.h`, `err.h`, `assert.h`, `log.h`, `ringbuf.h`, `fw_info.h`) plus passive runtime primitives (`osal.h`: critical section, tick, delay, mutex, semaphore; backed by `core/osal_port.h` hooks implemented in `bsp/mcu/<mcu>/` or `bsp/rtos/`).
-   - `drivers/` implements chip-independent, **strictly passive** external/on-board device drivers (e.g., `led.h`/`led.c`), depending only on `core/` and their own injected `*_ops_t` callbacks. Drivers must **never** include vendor SDK or RTOS headers, nor spawn background tasks.
-   - `middleware/` implements stateful, reusable software subsystems (e.g., thread-safe static KV store `kv.h`/`kv.c`, filesystems, protocol stacks), depending only on `drivers/` and `core/`. Portable standalone libraries under `third_party/<lib>/` (zero MCU/RTOS dependency) may be exposed to `middleware/` adapters via CMake `SYSTEM` include directories behind an opt-in CMake option, provided they compile and pass tests on `host_sim`.
-   - **Two-Zone OS Boundary**:
-     - **Zone A (Always OS-agnostic)**: `core/`, `drivers/`, and portable `middleware/*.{c,h}` must **never** `#include` any vendor SDK, RTOS (`FreeRTOS.h`), raw `third_party/...` path, or concrete `bsp/mcu/` / `bsp/boards/` / `bsp/rtos/` header.
-     - **Zone B (RTOS-native in FreeRTOS projects)**: `app/` (and opt-in `middleware/rtos/` for active RTOS-only stacks such as 4G LTE AT/URC engines) may directly `#include` native FreeRTOS headers (`FreeRTOS.h`, `task.h`, `queue.h`, `event_groups.h`, `stream_buffer.h`, `timers.h`) when `KEEL_OSAL_BACKEND=freertos`, while remaining **strictly forbidden** from including any vendor SDK, `bsp/mcu/`, `bsp/boards/`, or raw `third_party/...` header.
-     - Vendor-SDK-bundled or hardware-coupled stacks (e.g., vendor lwIP + EMAC drivers) belong in `bsp/boards/<board>/` or `bsp/mcu/<mcu>/` behind a narrow `bsp/bsp.h` (or board domain) contract.
-   - `bsp/` is the sole hardware-aware boundary, split orthogonally into reusable MCU support (`bsp/mcu/<mcu>/`) and board assembly (`bsp/boards/<board>/` + `revs/`).
-     - **Cohesive Board Domain Modules**: For board-specific hardware (power rails, relays, actuators, analog sensors, modem power/DMA ports), split `bsp/boards/<board>/` by functional domain (e.g., `bsp_power.c`, `bsp_actuator.c`, `bsp_sensor.c`, `bsp_modem_port.c`) rather than accumulating a catch-all `bsp_special.c` god-file.
-5. **Flat Layout**: Each layer keeps `.h` and `.c` side-by-side without redundant `include/<mod>/` + `src/` nesting or per-module `CMakeLists.txt`. Headers are included via repository-root paths (e.g., `#include "core/log.h"`, `#include "core/osal.h"`, `#include "drivers/led.h"`, `#include "bsp/bsp.h"`).
+---
 
-## 2. Four-Stage Startup Sequence
+## 2. Layered Architecture & Dependency Governance
 
-`app_run()` enforces a deterministic 4-stage initialization sequence:
+### 2.1 5-Layer Flat Unidirectional DAG
 
-1. **Stage 1 (`bsp_stage1_early_init`)**: Clock tree, monotonic 1 ms timebase, early memory/watchdog setup.
-2. **Stage 2 (`bsp_stage2_diag_init`)**: Diagnostic channel & `core/log.h` sink ready; logs embedded `fw_info_t` metadata.
-3. **Stage 3 (`bsp_stage3_device_init`)**: Board/external devices (`drivers/` and board domain modules) initialized and self-checked.
-4. **Stage 4 (`app_run` loop)**: Application state and periodic loop / scheduler start.
+```text
+targets/<t>/ ──┬──> bsp/bsp.h, bsp/bsp_*.h (hardware-free board contracts)
+               ├──> middleware/            (only if KEEL_TARGET_USE_MIDDLEWARE=ON)
+               ├──> drivers/               (only if KEEL_TARGET_USE_DRIVERS=ON)
+               └──> core/                  (zero-hardware primitives + entry.h + boot_handoff.h)
 
-## 3. Build & Artifact Governance
+middleware/  ──> drivers/, core/
+drivers/     ──> core/
 
-- Every target isolates its build tree under `build/<board>_<rev>/`.
-- **Target-Scoped Flags & Multi-Image Topology**: `board.cmake` exports a reusable `keel_board` library plus `keel_board_configure_executable()` rather than hardcoding a single `firmware` executable, enabling multi-image builds (e.g., Bootloader + App) on the same board. CPU ISA/ABI flags live in `keel_arch_flags` (`INTERFACE`), third-party board configs live in isolated `cfg/{sdk,freertos,rtt}/` directories, and vendor/RTOS macros are strictly target-scoped (zero global `add_compile_definitions`).
-- **Reproducible Builds**: `-fmacro-prefix-map` and `-fdebug-prefix-map` strip host absolute paths from `__FILE__` and debug info; `cmake/fw_meta.cmake` injects `fw_meta_gen.h` (Board, PCB Rev, SemVer, Image Type, Git short hash, Dirty flag, Build type, strict UTC timestamp) into `core/fw_info.c` (explicitly aligned 132-byte read-only `fw_info_t` in `.fw_info`).
-- Embedded targets produce standardized `<board>_rev<rev>[_<image>]_<hash>[-dirty].{elf,bin,hex,map}` artifacts plus a Berkeley size report.
-- **Official Hardware & ISA Design Envelope**:
-  - **Target ISA / ABI**: 32-bit C17 flat-address-space MCUs with `CHAR_BIT == 8` (e.g., ARM Cortex-M, RISC-V RV32, Infineon TriCore, Renesas RH850). Explicitly out of scope: 8-bit / segmented-memory MCUs (8051) and non-8-bit-`char` DSPs (e.g., 16-bit-`char` TI C2000).
-  - **Memory footprint**: `>= 16 KB Flash / >= 4 KB RAM` (baremetal) and `>= 32 KB Flash / >= 8 KB RAM` (FreeRTOS).
-- **Zero Code-Generator Backdoors**: Vendor GUI code-gen projects (CubeMX, Work Bench, SysConfig, MCUXpresso) belong strictly in untracked `tmp/`; only minimal distilled, BARR-C:2018-compliant setup code enters `bsp/`.
+bsp/bsp*.h          ──> drivers/, core/
+bsp/boards/<board>/ ──> bsp/bsp*.h, drivers/, bsp/mcu/<mcu>/, core/  (never targets/*)
+bsp/mcu/<mcu>/      ──> core/, third_party/                          (never targets/* or boards/*)
+bsp/rtos/<rtos>/    ──> core/, third_party/
+```
 
-## 4. Long-Term Evolution Rules (Anti-Erosion)
+- **Flat layout**: Each layer keeps `.h` and `.c` side-by-side without `include/<mod>/` + `src/` nesting or per-module `CMakeLists.txt`. Headers use repository-root include paths (e.g., `#include "core/log.h"`, `#include "drivers/led.h"`, `#include "bsp/bsp_boot.h"`).
+- **No Global HAL (Driver `*_ops_t` Dependency Inversion)**: Instead of wrapping every MCU peripheral in a lowest-common-denominator `hal/` layer, each reusable driver under `drivers/` stays strictly passive and defines its own minimal `*_ops_t` callback contract (FatFs / LittleFS / LVGL pattern). `bsp/` talks directly to the native vendor SDK and injects those callbacks into driver instances.
 
-### Capability Placement
-- Zero-dependency language/runtime primitives (types, errors, assert, log, ringbuf, passive `osal`) -> `core/`
-- Stateful, reusable software subsystems & third-party middleware adapters (e.g., `kv`, filesystems, protocol stacks) -> `middleware/` (depends only on `drivers/`, `core/`)
-- Chip-independent reusable device drivers -> `drivers/` (self-contained `*_ops_t` contract; depends only on `core/`)
-- MCU-specific reusable low-level helpers (clock tree, SysTick, DMA+IDLE UART, low-power modes) -> `bsp/mcu/<mcu>/` (internal to `bsp/`, never exposed as a global HAL)
-- Board-specific hardware & device assembly -> cohesive domain modules under `bsp/boards/<board>/` behind clean hardware-free contracts in `bsp/bsp.h` (or board-domain headers)
+### 2.2 Layer Responsibilities & Two-Zone OS Boundary
 
-### Hardware & OS Iteration
-- **PCB Revision**: Never duplicate a board directory; add `bsp/boards/<board>/revs/rev_X_Y.h` and switch via `-DBOARD_REV=X_Y`.
-- **New Board on Existing MCU**: Add `bsp/boards/<new_board>/` and include the existing `bsp/mcu/<mcu>/mcu.cmake`.
-- **New MCU Family**: Add `bsp/mcu/<new_mcu>/` and place the vendor SDK in `third_party/` (read-only submodule); `app/`, `middleware/`, `core/`, and `drivers/` remain untouched.
-- **Baremetal -> RTOS**: Select `-DKEEL_OSAL_BACKEND=freertos`. `core/`, `drivers/`, and portable `middleware/` remain untouched via passive `core/osal.h`; `app/` (and opt-in `middleware/rtos/`) may use native FreeRTOS APIs directly while still testing under `host_sim_freertos`.
+| Layer | Role | OS & Hardware Rules |
+| :--- | :--- | :--- |
+| `core/` | Zero-hardware primitives (`types.h`, `err.h`, `crc32.h`, `assert.h`, `log.h`, `ringbuf.h`, `fw_info.h`, `entry.h`, `boot_handoff.h`) and passive `osal.h` (backed by `core/osal_port.h`) | **Zone A (Always OS- & HW-agnostic)**: zero vendor SDK, RTOS, raw `third_party/`, or concrete `bsp/mcu`/`bsp/boards`/`bsp/rtos` includes |
+| `drivers/` | Chip-independent, strictly passive external/on-board device drivers (`*_ops_t`) | **Zone A**: depends only on `core/` and `drivers/`; never spawns tasks |
+| `middleware/` | Stateful reusable subsystems (e.g., thread-safe static `kv`, filesystems, protocol codecs); portable zero-dep third-party libs may be exposed via `SYSTEM` includes if host-testable | **Zone A** for portable `middleware/*.{c,h}`; opt-in `middleware/rtos/` is **Zone B** (native FreeRTOS APIs allowed, still zero SDK/BSP) |
+| `targets/<t>/` | Independent firmware units (`targets/app/`, `targets/boot/`, optional `targets/app2/`), each governed by a declarative `target.cmake` | **Horizontal isolation**: zero cross-includes between `targets/<A>/` and `targets/<B>/`. **Vertical isolation**: `drivers/`, `middleware/`, and Zone B FreeRTOS headers are allowed only when declared in `target.cmake` |
+| `bsp/` | Sole hardware-aware boundary, split orthogonally into reusable MCU support (`bsp/mcu/<mcu>/`), modular boards (`bsp/boards/<board>/`), and RTOS ports (`bsp/rtos/`) | Exposes only hardware-free contracts (`bsp/bsp.h`, `bsp/bsp_*.h`); never includes `targets/*` (invokes neutral `keel_target_run()` via `core/entry.h`) |
+| `third_party/` | Vendor SDKs, CMSIS, FreeRTOS-Kernel, SEGGER RTT, flashing packs | **Strictly read-only**: included as `SYSTEM`, compiled with `-w`, never formatted or patched in place |
+
+---
+
+## 3. Multi-Firmware Lifecycle & Bootloader Compatibility
+
+Managing `boot` + `app1` + `app2` in one repository is a **long-term production governance problem**: field-deployed bootloaders are effectively immutable, while applications evolve over years of OTA releases.
+
+### 3.1 Three-Tier Sharing Boundary
+
+| Tier | Scope | Governance Rule |
+| :--- | :--- | :--- |
+| **Tier 1 — Frozen Binary Contracts** | `memory_map.cmake` (slot offsets & fixed retained RAM), `core/fw_info.h`, `core/boot_handoff.h` | **Append-only forever**: existing field offsets, magics, and semantics never break; guarded by `_Static_assert`, linker `ASSERT`, and frozen golden-byte host tests |
+| **Tier 2 — Controlled Source Sharing** | `core/` (baremetal subset), `bsp/mcu/<mcu>/`, `third_party/<sdk>`, `revs/rev_X_Y.h` | Independently compiled into each target; Boot locks `KEEL_TARGET_ALLOWED_OSAL "baremetal"`, compiles out `LOG_*` (`KEEL_TARGET_LOG_LEVEL "NONE"`), and enforces tighter `-Wstack-usage` |
+| **Tier 3 — Strict Physical Isolation** | `bsp/rtos/`, `third_party/freertos_kernel`, `middleware/`, App-only `KEEL_BOARD_MODULES`, sibling `targets/*` | Excluded from Boot's CMake link graph and blocked at source level by `tools/check.py` |
+
+- **Zero runtime binary coupling**: Boot and App are always independently linked executables with no shared syscall/jump tables.
+- **Production release discipline**: CI builds `boot` on every commit as a regression canary, while factories flash only pinned, hardware-qualified release tags (e.g., `boot-v1.0.0`). Per-target `KEEL_TARGET_VERSION` decouples Boot's semantic version from App releases.
+
+### 3.2 Four-Way Cross-Version Compatibility (`Old/New Boot × Old/New App`)
+
+1. **Fixed-Offset Firmware Identity (`core/fw_info.h`, ABI v1, 128 B)**:
+   - Frozen 8-byte header (`magic`, `abi_major`, `struct_size`), linked at fixed `ORIGIN(FLASH) + _keel_fw_info_offset` (enforced by linker `ASSERT`), carrying `fw_id`, `image_origin`, `target[16]`, and per-target SemVer. Decoded via `fw_info_decode_raw()` + `FW_INFO_HAS_FIELD()` for forward/backward size compatibility so old factory Bootloaders safely accept newer OTA Apps without dirty tail reads.
+2. **Self-Sizing, Prefix-CRC Handoff (`core/boot_handoff.h`)**:
+   - Frozen 20-byte header with `crc32` at fixed offset `16` covering `[0..15] + [20..struct_size)`.
+   - `struct_size` is populated automatically via `sizeof(*pkt)` and queried via `BOOT_HANDOFF_HAS_FIELD(pkt, field)` — eliminating manual minor-version drift.
+   - `boot_caps` is derived at compile time from Boot's `BOOT_FEAT_*` SSOT flags — gating both code paths and capability bits with zero drift.
+   - Older peers validate and ignore unknown trailing bytes; newer peers zero-default missing trailing fields.
+3. **Two-Tier Retained Storage**:
+   - **Tier 1 (Backup Registers, 8 B: `token` + `~token`)**: Survives Standby/Shutdown SRAM power-loss; carries wake/target owner, mode (`NORMAL` / `STANDBY_FAST` / `DFU` / `BOOT_TARGET`), unconfirmed attempt counter, and confirmed flag.
+   - **Tier 2 (Fixed Top-of-SRAM, 32-byte aligned)**:
+     - `RAM_FAULT` (64 B, always present in standalone and multi-firmware): exclusively owned by `cortex_m_fault.c` with `owner_fw_id` and CRC32. Boot may inspect via non-clearing `bsp_peek_fault()`; only the destination App consumes and clears via `bsp_last_fault()`.
+     - `RAM_HANDOFF` (128 B in multi-firmware; `0 B` in standalone): decoupled from `RAM_FAULT` so HardFault capture can never corrupt handoff state and stack-size changes never shift addresses.
+
+---
+
+## 4. Modular BSP & Hardware Lifecycle
+
+### 4.1 Hardware Facts vs. Target Lifecycle Policy
+
+- **Shared hardware facts (SSOT)**: Each board shares `revs/rev_X_Y.h` (pinouts), `memory_map.cmake` (partitions), and one unified linker script across all targets.
+- **Selective peripheral assembly (`board_core.c` + `KEEL_BOARD_MODULES`)**:
+  - `board_core.c` is always compiled and stays minimal (clock primitives, reset-reason latch, explicit watchdog init/kick, `bsp_boot.h` implementation) with **zero App peripheral ISRs** and **zero forced linear startup**.
+  - Cohesive domain modules (`bsp_diag.c`, `bsp_led.c`, `bsp_stage_default.c`, and product domains like `bsp_motor.c`, `bsp_can.c`, `bsp_power.c`) are compiled **only** when listed in the active target's `KEEL_BOARD_MODULES`. Because `keel_board` is an `OBJECT` library and `.isr_vector` is `KEEP`, excluding unused modules at CMake level prevents strong `*_IRQHandler` symbols and DMA buffers from leaking into Boot.
+
+### 4.2 Startup, Jumps, Low-Power & Watchdog Contracts
+
+- **Standard Apps (`stage_default`)**: Follow the deterministic 4-stage startup (`bsp_stage1_early_init` → `bsp_stage2_diag_init` → `bsp_stage3_device_init` + `bsp_boot_confirm_image()` → Stage 4 loop/scheduler).
+- **Boot & Non-Linear Apps**: Omit `stage_default` and call narrow `bsp_*` / `bsp_boot_*` primitives directly:
+  - **Standby Fast-Path**: On Standby wakeup (SRAM cleared, Tier-1 backup token preserved), Boot runs on reset-default RC clock with zero PLL, UART, or WDT setup and jumps straight back to the sleeping owner slot.
+  - **Transition Topology**: `App1 <-> App2` and `App -> Boot` always use soft-reset (`bsp_boot_reboot_to`) so silicon resets DMA, NVIC, PLL, MPU, and RTOS PSP atomically. Only `Boot -> App` jumps directly via audited `cortex_m_jump_to_image()` (IRQs masked, SysTick/NVIC cleared, VTOR updated, atomic register-only `msr msp + bx`).
+  - **VTOR Protection on Read-Only SDKs**: Where vendor `SystemInit()` hardcodes `SCB->VTOR = FLASH_BASE`, MCU ports wrap it via `-Wl,--wrap=SystemInit` inside `keel_mcu` to restore `SCB->VTOR = &_isr_vector_start` without patching `third_party/`.
+  - **Reset-Reason Forwarding**: Boot latches and clears hardware reset flags once and sets `BOOT_HANDOFF_FLAG_HANDED_OFF`; App inherits and clears that one-shot bit automatically (standalone apps without Boot read hardware registers directly, with zero `#ifdef` branching).
+  - **Watchdog & Rollback**: Fast-path Boot leaves WDT disabled so Apps retain full low-power control; Apps explicitly own `bsp_watchdog_init(timeout_ms)` and call `bsp_boot_confirm_image()` once healthy. Consecutive unconfirmed failures trigger automatic rollback to the primary slot.
 - **Hard Real-Time ISR Priority Contract (Cortex-M3/M4F/M33)**:
-  - Priority `0 .. (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY - 1)`: Hard real-time ISRs (e.g., FOC PWM/ADC fast loop, hardware overcurrent) — **zero** FreeRTOS or `osal_*_from_isr` calls; communicate with slow tasks via lock-free double-buffering or `core/ringbuf.h`.
+  - Priority `0 .. (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY - 1)`: Hard real-time ISRs (e.g., FOC PWM/ADC, overcurrent) — zero FreeRTOS or `osal_*_from_isr` calls; communicate via lock-free double-buffering or `core/ringbuf.h`.
   - Priority `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY .. lowest`: RTOS-aware ISRs (DMA, UART, EMAC, DRDY) — may call `osal_sem_give_from_isr` or native FreeRTOS `FromISR` APIs.
 
-### Automated Architectural Gates
-1. `host_sim` and `host_sim_freertos` **must compile and run cleanly on every commit** with `-DENABLE_WERROR=ON` as automated zero-coupling and concurrency guardrails for `app/`, `middleware/`, `core/`, and `drivers/`.
-2. `python3 tools/check.py all` **must pass with zero warnings/errors** (enforcing BARR-C:2018 formatting, `clang-tidy` static analysis, and unidirectional `#include` DAG isolation).
-3. `third_party/` **must remain strictly read-only**; external headers are included as `SYSTEM`, and vendor sources are never formatted or patched in place.
+---
+
+## 5. Build, Memory Map SSOT & Artifact Governance
+
+- **One Target per Configure**: Each preset builds into an isolated `build/<presetName>/` tree with its own `compile_commands.json`, `KEEL_OSAL_BACKEND`, `KEEL_DIAG_BACKEND`, optimization flags, and linker region — supporting both single-firmware (`KEEL_MEMORY_SLOT=standalone`, full Flash, `RAM_HANDOFF = 0 B`) and multi-firmware slots seamlessly.
+- **Memory Map SSOT**: `bsp/boards/<board>/memory_map.cmake` is validated at configure time by `cmake/keel_memory_map.cmake` (bounds, pairwise non-overlap, erase-page and VTOR alignment, 32-byte retained RAM alignment) and generates `keel_memory_regions.ld` (ingested by the single board `.ld` via `INCLUDE` with `LINK_DEPENDS`) plus `PRIVATE` `keel_memory_map.h`.
+- **Reproducible Artifacts & Safe Flashing**: `-fmacro-prefix-map` and `-fdebug-prefix-map` strip host paths; `cmake/fw_meta.cmake` injects per-target metadata into `.fw_info`; embedded builds emit `<board>_rev<rev>_<target>_<hash>[-dirty].{elf,bin,hex,map}` plus a Berkeley size report. Non-standalone `flash` targets default to sector erase (`-e sector`) so flashing an app never erases the bootloader.
+- **Target Design Envelope**:
+  - Language standard: strict **ISO C17** (`CMAKE_C_STANDARD=17`, `CMAKE_C_EXTENSIONS=OFF`), with C++17 header compatibility verified on host.
+  - Target ISA / ABI: 32-bit flat-address-space MCUs with `CHAR_BIT == 8` (ARM Cortex-M, RISC-V RV32, TriCore, RH850). Out of scope: 8-bit / segmented MCUs (8051) and non-8-bit-`char` DSPs (TI C2000).
+  - Memory floor: `>= 16 KB Flash / >= 4 KB RAM` (baremetal) and `>= 32 KB Flash / >= 8 KB RAM` (FreeRTOS).
+- **Zero Code-Generator Backdoors**: Vendor GUI projects (CubeMX, AT32 Work Bench, SysConfig, MCUXpresso) stay strictly in untracked `tmp/`; only minimal distilled, BARR-C:2018-compliant setup code enters `bsp/`.
+
+---
+
+## 6. Evolution Playbook & Automated Gates
+
+### Capability Placement
+- Zero-dependency language/runtime/handoff primitives → `core/`
+- Chip-independent passive device drivers (`*_ops_t`) → `drivers/`
+- Stateful reusable subsystems & portable third-party adapters → `middleware/` (RTOS-only stacks → `middleware/rtos/`)
+- MCU-specific reusable low-level helpers → `bsp/mcu/<mcu>/`
+- Board hardware facts & selectable domain modules → `bsp/boards/<board>/` behind `bsp/bsp*.h`
+- Product firmware units (entry, policy, business logic) → `targets/<name>/`
+
+### Standard Evolution Paths
+- **PCB Revision**: Add `bsp/boards/<board>/revs/rev_X_Y.h` and switch via `-DBOARD_REV=X_Y` (never duplicate a board directory).
+- **New Board on Existing MCU**: Add `bsp/boards/<new_board>/` (`memory_map.cmake`, `revs/`, `board_core.c`, domain modules) and include the existing `bsp/mcu/<mcu>/mcu.cmake`.
+- **New MCU Family**: Add `bsp/mcu/<new_mcu>/` and a read-only SDK submodule in `third_party/`; `targets/`, `middleware/`, `core/`, and `drivers/` remain untouched.
+- **New Firmware Target (`app2`, factory test, etc.)**: Add `targets/<name>/target.cmake` + sources, add one `keel_mem_define_slot(...)` line to `memory_map.cmake`, and add a short preset in `CMakePresets.json`.
+- **Baremetal ↔ FreeRTOS**: Switch `-DKEEL_OSAL_BACKEND=freertos` on an RTOS-allowed target; Zone A layers remain untouched.
+- **Detaching Reference Demos (`demo_*`)**: Remove `demo_at_start_l021*` presets from `CMakePresets.json` (keeping `bsp/boards/demo_at_start_l021/` and `bsp/mcu/demo_at32l021/` as non-compiled porting exemplars). For pure single-firmware products, delete `targets/boot/` and multi-firmware presets.
+
+### Mandatory Automated Gates
+1. **`python3 tools/check.py ci`**: Full verification gate (superset of `all`): BARR-C:2018 formatting, strict horizontal/vertical `#include` DAG boundaries, parallel `clang-tidy` (`-j`), `-DENABLE_WERROR=ON` builds for every eligible preset, host simulation runs, and all unit, ABI golden-byte, concurrency, and bootloader lifecycle `ctest` suites.
+2. **Fast local checks**: `python3 tools/check.py arch` (<100 ms DAG boundary check), `python3 tools/check.py lint --preset <name>`, and `python3 tools/check.py all`.
+3. **`third_party/` Immutability**: External headers are included as `SYSTEM` and vendor sources are never modified in place.

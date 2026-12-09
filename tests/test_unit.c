@@ -1,4 +1,6 @@
 #include "core/assert.h"
+#include "core/boot_handoff.h"
+#include "core/crc32.h"
 #include "core/err.h"
 #include "core/fw_info.h"
 #include "core/log.h"
@@ -9,6 +11,7 @@
 #include "host_port.h"
 #include "middleware/kv.h"
 #include "bsp/bsp.h"
+#include "tests/test_harness.h"
 
 #include <limits.h>
 #include <setjmp.h>
@@ -26,16 +29,6 @@ CORE_NORETURN void bsp_fatal(keel_err_t err)
     abort();
 }
 #endif
-
-#define TEST_ASSERT(cond)                                                                         \
-    do                                                                                            \
-    {                                                                                             \
-        if (!(cond))                                                                              \
-        {                                                                                         \
-            (void)fprintf(stderr, "TEST_ASSERT failed: %s (%s:%d)\n", #cond, __FILE__, __LINE__); \
-            abort();                                                                              \
-        }                                                                                         \
-    } while (0)
 
 typedef struct
 {
@@ -144,20 +137,203 @@ static void test_err_str(void)
     TEST_ASSERT(strcmp(keel_err_str(KEEL_ERR_ALREADY_EXISTS), "ALREADY_EXISTS") == 0);
 }
 
+static void test_crc32(void)
+{
+    static const uint8_t check_vec[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    uint32_t stream = core_crc32_init();
+
+    TEST_ASSERT_EQ_U32(core_crc32(check_vec, sizeof(check_vec)), 0xCBF43926u);
+    stream = core_crc32_update(stream, &check_vec[0], 4u);
+    stream = core_crc32_update(stream, &check_vec[4], 5u);
+    TEST_ASSERT_EQ_U32(core_crc32_final(stream), 0xCBF43926u);
+    TEST_ASSERT_EQ_U32(core_crc32(check_vec, 0u), 0x00000000u);
+}
+
 static void test_fw_info(void)
 {
     const fw_info_t *info = fw_info_get();
+    fw_info_t decoded;
+    uint8_t ext_buf[160];
+    uint8_t short_buf[24];
     size_t time_len = 0u;
 
     TEST_ASSERT(info != NULL);
-    TEST_ASSERT(info->magic == FW_INFO_MAGIC);
-    TEST_ASSERT(info->struct_version == FW_INFO_STRUCT_VERSION);
-    TEST_ASSERT(info->image_type == (uint32_t)FW_IMAGE_TYPE_APP);
+    TEST_ASSERT_EQ_U32(info->magic, FW_INFO_MAGIC);
+    TEST_ASSERT_EQ_U32(info->abi_major, FW_INFO_ABI_MAJOR);
+    TEST_ASSERT_EQ_U32(info->struct_size, (uint32_t)sizeof(fw_info_t));
+    TEST_ASSERT(FW_INFO_HAS_FIELD(info, build_time));
+    TEST_ASSERT(info->fw_id > 0u);
+    TEST_ASSERT(strlen(info->target) > 0u);
     TEST_ASSERT(strlen(info->board) > 0u);
     TEST_ASSERT(strlen(info->git_hash) > 0u);
     time_len = strlen(info->build_time);
     TEST_ASSERT((time_len > 0u) && ((info->build_time[time_len - 1u] == 'Z') ||
                                     (strcmp(info->build_time, "unknown") == 0)));
+
+    /* 1. Round-trip decode of compiled-in .fw_info record */
+    TEST_ASSERT(fw_info_decode_raw((const uint8_t *)info, sizeof(*info), &decoded));
+    TEST_ASSERT(memcmp(&decoded, info, sizeof(*info)) == 0);
+
+    /* 2. Forward compat: Old Boot (128 B) decodes New App (160 B appended fields) */
+    (void)memset(ext_buf, 0x5Au, sizeof(ext_buf));
+    (void)memcpy(ext_buf, info, sizeof(*info));
+    {
+        uint16_t ext_size = 160u;
+        (void)memcpy(&ext_buf[6], &ext_size, sizeof(ext_size));
+    }
+    TEST_ASSERT(fw_info_decode_raw(ext_buf, sizeof(ext_buf), &decoded));
+    TEST_ASSERT_EQ_U32(decoded.struct_size, 160u);
+    TEST_ASSERT_EQ_U32(decoded.fw_id, info->fw_id);
+    TEST_ASSERT(FW_INFO_HAS_FIELD(&decoded, build_time));
+    /* Reject if wire_size exceeds available slot capacity (prevents Flash over-read) */
+    TEST_ASSERT(!fw_info_decode_raw(ext_buf, 128u, &decoded));
+
+    /* 3. Backward compat: New reader decodes shorter older record (24 B) without dirty tail read */
+    (void)memcpy(short_buf, info, sizeof(short_buf));
+    {
+        uint16_t old_size = 24u;
+        (void)memcpy(&short_buf[6], &old_size, sizeof(old_size));
+    }
+    TEST_ASSERT(fw_info_decode_raw(short_buf, sizeof(short_buf), &decoded));
+    TEST_ASSERT_EQ_U32(decoded.struct_size, 24u);
+    TEST_ASSERT(FW_INFO_HAS_FIELD(&decoded, image_origin));
+    TEST_ASSERT(!FW_INFO_HAS_FIELD(&decoded, target));
+    TEST_ASSERT_EQ_U32((uint32_t)(uint8_t)decoded.target[0], 0u);
+
+    /* 4. Negative checks: wrong magic, wrong abi_major, unaligned/too-short size */
+    ext_buf[0] ^= 0xFFu;
+    TEST_ASSERT(!fw_info_decode_raw(ext_buf, sizeof(ext_buf), &decoded));
+
+    (void)memcpy(ext_buf, info, sizeof(*info));
+    {
+        uint16_t bad_major = 2u;
+        (void)memcpy(&ext_buf[4], &bad_major, sizeof(bad_major));
+    }
+    TEST_ASSERT(!fw_info_decode_raw(ext_buf, sizeof(ext_buf), &decoded));
+
+    (void)memcpy(ext_buf, info, sizeof(*info));
+    {
+        uint16_t bad_size = 126u;
+        (void)memcpy(&ext_buf[6], &bad_size, sizeof(bad_size));
+    }
+    TEST_ASSERT(!fw_info_decode_raw(ext_buf, sizeof(ext_buf), &decoded));
+}
+
+static void test_boot_handoff_abi(void)
+{
+    /* Frozen V1.0 Golden Bytes (52 bytes, little-endian, CRC32 = 0xFBF42186) */
+    static const uint8_t golden_v1[BOOT_HANDOFF_V1_SIZE] = {
+        0x54u, 0x4Fu, 0x42u, 0x4Bu, 0xABu, 0xB0u, 0xBDu, 0xB4u, 0x01u, 0x00u, 0x34u, 0x00u, 0x01u,
+        0x00u, 0x00u, 0x00u, 0x86u, 0x21u, 0xF4u, 0xFBu, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
+        0x00u, 0x08u, 0x0Bu, 0x00u, 0x00u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x02u,
+        0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u, 0x00u, 0x00u, 0x00u, 0x78u, 0x56u, 0x34u, 0x12u,
+    };
+    boot_handoff_t pkt;
+    boot_handoff_t decoded;
+    uint8_t oversized[64];
+    uint8_t short_buf[32];
+    uint8_t noise[BOOT_HANDOFF_MAX_SIZE];
+    uint16_t wire_size = 0u;
+    uint32_t crc = 0u;
+    boot_token_t tok = {
+        .target_fw_id = 3u,
+        .mode = (uint8_t)BOOT_TOKEN_MODE_STANDBY_FAST,
+        .attempts = 2u,
+        .flags = BOOT_TOKEN_FLAG_CONFIRMED,
+    };
+    boot_token_t tok_out = {0u, 0u, 0u, 0u};
+    uint32_t raw_tok = 0u;
+
+    /* 1. Golden V1.0 wire bytes decode identically */
+    TEST_ASSERT(boot_handoff_validate_raw(golden_v1, sizeof(golden_v1), &wire_size));
+    TEST_ASSERT(wire_size == BOOT_HANDOFF_V1_SIZE);
+    TEST_ASSERT(boot_handoff_decode_raw(golden_v1, sizeof(golden_v1), &decoded));
+    TEST_ASSERT(decoded.flags == BOOT_HANDOFF_FLAG_HANDED_OFF);
+    TEST_ASSERT(decoded.reset_cause == BOOT_RESET_POR);
+    TEST_ASSERT(decoded.reset_raw == 0x08000000u);
+    TEST_ASSERT(decoded.boot_caps == 0x0000000Bu);
+    TEST_ASSERT(decoded.boot_ver_major == 1u);
+    TEST_ASSERT(decoded.active_fw_id == FW_ID_APP);
+    TEST_ASSERT(decoded.boot_attempts == 1u);
+    TEST_ASSERT(decoded.cmd_arg == 0x12345678u);
+    TEST_ASSERT(BOOT_HANDOFF_HAS_FIELD(&decoded, cmd_arg));
+
+    /* 2. Re-sealing the same fields reproduces the exact golden wire bytes */
+    boot_handoff_init(&pkt);
+    pkt.flags = BOOT_HANDOFF_FLAG_HANDED_OFF;
+    pkt.reset_cause = BOOT_RESET_POR;
+    pkt.reset_raw = 0x08000000u;
+    pkt.boot_caps = 0x0000000Bu;
+    pkt.boot_ver_major = 1u;
+    pkt.active_fw_id = FW_ID_APP;
+    pkt.boot_attempts = 1u;
+    pkt.cmd_arg = 0x12345678u;
+    boot_handoff_seal(&pkt);
+    TEST_ASSERT(memcmp(&pkt, golden_v1, sizeof(golden_v1)) == 0);
+
+    /* 3. Forward compatibility: Old Boot (52 B) reads New App (64 B appended fields) */
+    (void)memset(oversized, 0x5Au, sizeof(oversized));
+    (void)memcpy(oversized, golden_v1, sizeof(golden_v1));
+    {
+        uint16_t ext_size = 64u;
+        (void)memcpy(&oversized[10], &ext_size, sizeof(ext_size));
+        crc = boot_handoff_crc32_raw(oversized, ext_size);
+        (void)memcpy(&oversized[16], &crc, sizeof(crc));
+    }
+    TEST_ASSERT(boot_handoff_decode_raw(oversized, sizeof(oversized), &decoded));
+    TEST_ASSERT(decoded.struct_size == 64u);
+    TEST_ASSERT(decoded.cmd_arg == 0x12345678u);
+    TEST_ASSERT(BOOT_HANDOFF_HAS_FIELD(&decoded, cmd_arg));
+
+    /* 4. Backward compatibility: New reader handles shorter older packet (32 B) */
+    (void)memcpy(short_buf, golden_v1, sizeof(short_buf));
+    {
+        uint16_t old_size = 32u;
+        (void)memcpy(&short_buf[10], &old_size, sizeof(old_size));
+        crc = boot_handoff_crc32_raw(short_buf, old_size);
+        (void)memcpy(&short_buf[16], &crc, sizeof(crc));
+    }
+    TEST_ASSERT(boot_handoff_decode_raw(short_buf, sizeof(short_buf), &decoded));
+    TEST_ASSERT(decoded.struct_size == 32u);
+    TEST_ASSERT(BOOT_HANDOFF_HAS_FIELD(&decoded, boot_caps));
+    TEST_ASSERT(!BOOT_HANDOFF_HAS_FIELD(&decoded, cmd_arg));
+    TEST_ASSERT(decoded.cmd_arg == 0u);
+
+    /* 5. Negative tests: bit flip, wrong abi_major, cold-boot 0xA5 noise */
+    oversized[24] ^= 0x01u;
+    TEST_ASSERT(!boot_handoff_validate_raw(oversized, sizeof(oversized), NULL));
+
+    (void)memcpy(oversized, golden_v1, sizeof(golden_v1));
+    {
+        uint16_t bad_major = 2u;
+        (void)memcpy(&oversized[8], &bad_major, sizeof(bad_major));
+        crc = boot_handoff_crc32_raw(oversized, BOOT_HANDOFF_V1_SIZE);
+        (void)memcpy(&oversized[16], &crc, sizeof(crc));
+    }
+    TEST_ASSERT(!boot_handoff_validate_raw(oversized, BOOT_HANDOFF_V1_SIZE, NULL));
+
+    (void)memset(noise, 0xA5, sizeof(noise));
+    TEST_ASSERT(!boot_handoff_validate_raw(noise, sizeof(noise), NULL));
+
+    /* 6. Tier-1 Backup Token encode/decode and corruption rejection */
+    raw_tok = boot_token_encode(&tok);
+    TEST_ASSERT(boot_token_decode(raw_tok, ~raw_tok, &tok_out));
+    TEST_ASSERT(tok_out.target_fw_id == 3u);
+    TEST_ASSERT(tok_out.mode == (uint8_t)BOOT_TOKEN_MODE_STANDBY_FAST);
+    TEST_ASSERT(tok_out.attempts == 2u);
+    TEST_ASSERT(tok_out.flags == BOOT_TOKEN_FLAG_CONFIRMED);
+    TEST_ASSERT(!boot_token_decode(raw_tok, ~raw_tok ^ 1u, &tok_out));
+    TEST_ASSERT(!boot_token_decode(0u, ~0u, &tok_out));
+
+    /* 7. Normalized reset cause string mapping & priority */
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_STANDBY | BOOT_RESET_POR), "STANDBY") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_WDT), "WDT") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_WWDT), "WWDT") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_SW), "SW") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_POR), "POR") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_PIN), "NRST") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_LOW_PWR), "LOW_PWR") == 0);
+    TEST_ASSERT(strcmp(boot_reset_cause_str(BOOT_RESET_NONE), "UNKNOWN") == 0);
 }
 
 static void test_log(void)
@@ -396,6 +572,11 @@ static void test_led_driver(void)
     TEST_ASSERT(drv_led_toggle(&led_lo) == KEEL_OK);
     TEST_ASSERT(hw_lo.level_high);
     TEST_ASSERT(!led_lo.is_on);
+
+    /* Verify CORE_IGNORE_RESULT cleanly suppresses CORE_NODISCARD warnings */
+    CORE_IGNORE_RESULT(drv_led_toggle(&led_lo));
+    TEST_ASSERT(!hw_lo.level_high);
+    TEST_ASSERT(led_lo.is_on);
 }
 
 static void test_time_and_osal_delay(void)
@@ -703,7 +884,9 @@ int main(void)
 {
     test_assert_mechanism();
     test_err_str();
+    test_crc32();
     test_fw_info();
+    test_boot_handoff_abi();
     test_log();
     test_ringbuf();
     test_led_driver();

@@ -5,6 +5,7 @@
       "name": "_base_host",
       "hidden": true,
       "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "BOARD": "host_sim",
         "BOARD_REV": "1_0",
@@ -15,6 +16,7 @@
       "name": "_base_arm_gcc",
       "hidden": true,
       "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "BOARD_REV": "1_0",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
@@ -25,14 +27,16 @@
       "name": "host_sim",
       "displayName": "Host Simulation (rev 1_0)",
       "inherits": "_base_host",
-      "binaryDir": "${sourceDir}/build/host_sim_1_0"
+      "cacheVariables": {
+        "KEEL_TARGET": "app"
+      }
     },
     {
       "name": "host_sim_asan",
       "displayName": "Host Simulation ASan + UBSan (rev 1_0)",
       "inherits": "_base_host",
-      "binaryDir": "${sourceDir}/build/host_sim_asan_1_0",
       "cacheVariables": {
+        "KEEL_TARGET": "app",
         "KEEL_SANITIZER": "asan"
       }
     },
@@ -40,9 +44,9 @@
       "name": "cba03",
       "displayName": "CBA03 N32H473CE Baremetal (rev 1_0)",
       "inherits": "_base_arm_gcc",
-      "binaryDir": "${sourceDir}/build/cba03_1_0",
       "cacheVariables": {
-        "BOARD": "cba03"
+        "BOARD": "cba03",
+        "KEEL_TARGET": "app"
       }
     }
   ],

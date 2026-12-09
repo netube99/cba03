@@ -9,18 +9,13 @@ set(TAGGED_BIN "${ARTIFACT_BASE}.bin")
 set(TAGGED_HEX "${ARTIFACT_BASE}.hex")
 set(TAGGED_MAP "${ARTIFACT_BASE}.map")
 
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ELF_FILE}" "${TAGGED_ELF}"
-    RESULT_VARIABLE RC
-)
+file(COPY_FILE "${ELF_FILE}" "${TAGGED_ELF}" ONLY_IF_DIFFERENT RESULT RC)
 if(NOT RC EQUAL 0)
-    message(FATAL_ERROR "Failed to copy ELF to ${TAGGED_ELF}")
+    message(FATAL_ERROR "Failed to copy ELF to ${TAGGED_ELF}: ${RC}")
 endif()
 
 if(EXISTS "${MAP_FILE}")
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${MAP_FILE}" "${TAGGED_MAP}"
-    )
+    file(COPY_FILE "${MAP_FILE}" "${TAGGED_MAP}" ONLY_IF_DIFFERENT)
 endif()
 
 execute_process(

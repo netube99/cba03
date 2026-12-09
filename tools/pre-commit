@@ -1,4 +1,5 @@
 #!/bin/sh
 set -e
 
-exec python3 tools/check.py format --check --staged
+python3 tools/check.py format --check --staged
+python3 tools/check.py arch

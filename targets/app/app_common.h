@@ -1,5 +1,5 @@
-#ifndef APP_APP_COMMON_H
-#define APP_APP_COMMON_H
+#ifndef TARGETS_APP_APP_COMMON_H
+#define TARGETS_APP_APP_COMMON_H
 
 #include "core/err.h"
 #include "core/types.h"
@@ -13,7 +13,7 @@ extern "C"
 
 /**
  * @brief Execute shared Stages 1-3 boot sequence, diagnostic metadata print,
- *        previous fault dump, and panic-safe assertion handler registration.
+ *        previous fault dump, image confirmation, and panic-safe assertion setup.
  */
 CORE_NODISCARD keel_err_t app_boot_stages_1_to_3(void);
 
@@ -21,4 +21,4 @@ CORE_NODISCARD keel_err_t app_boot_stages_1_to_3(void);
 }
 #endif
 
-#endif /* APP_APP_COMMON_H */
+#endif /* TARGETS_APP_APP_COMMON_H */

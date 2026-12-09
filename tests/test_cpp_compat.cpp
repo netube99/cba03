@@ -1,6 +1,9 @@
-#include "app/app.h"
 #include "bsp/bsp.h"
+#include "bsp/bsp_boot.h"
 #include "core/assert.h"
+#include "core/boot_handoff.h"
+#include "core/crc32.h"
+#include "core/entry.h"
 #include "core/err.h"
 #include "core/fw_info.h"
 #include "core/log.h"
@@ -35,10 +38,25 @@ int main()
     }
 
     const fw_info_t *info = fw_info_get();
-    if ((info == nullptr) || (info->magic != FW_INFO_MAGIC))
+    fw_info_t decoded_info{};
+    if ((info == nullptr) || (info->magic != FW_INFO_MAGIC) ||
+        !fw_info_decode_raw(reinterpret_cast<const uint8_t *>(info), sizeof(*info), &decoded_info))
     {
         return 4;
     }
 
-    return (std::memcmp(payload, out, sizeof(payload)) == 0) ? 0 : 5;
+    boot_handoff_t handoff{};
+    boot_handoff_init(&handoff);
+    boot_handoff_seal(&handoff);
+    if (!boot_handoff_validate_raw(reinterpret_cast<const uint8_t *>(&handoff), sizeof(handoff),
+                                   nullptr) ||
+        (boot_reset_cause_str(BOOT_RESET_POR) == nullptr) ||
+        (core_crc32(payload, sizeof(payload)) == 0u))
+    {
+        return 5;
+    }
+
+    CORE_IGNORE_RESULT(ringbuf_init(&rb, storage, sizeof(storage)));
+
+    return (std::memcmp(payload, out, sizeof(payload)) == 0) ? 0 : 6;
 }

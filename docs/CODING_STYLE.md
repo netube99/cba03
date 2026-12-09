@@ -6,7 +6,7 @@ This project adopts **BARR-C:2018** as its sole C17 coding standard, enforced vi
 
 ### Modules & Headers
 - Every `.h` file must use `#ifndef <MODULE>_<FILE>_H` / `#define <MODULE>_<FILE>_H` / `#endif /* <MODULE>_<FILE>_H */` include guards.
-- `#include` order is preserved (`SortIncludes: Never`); hardware-isolated layers (`app/`, `middleware/`, `core/`, `drivers/`) must never include vendor SDK or concrete `bsp/mcu/` / `bsp/boards/` / `bsp/rtos/` headers (and Zone A layers `core/`, `drivers/`, portable `middleware/` must never include RTOS headers).
+- `#include` order is preserved (`SortIncludes: Never`); hardware-isolated layers (`targets/`, `middleware/`, `core/`, `drivers/`) must never include vendor SDK or concrete `bsp/mcu/` / `bsp/boards/` / `bsp/rtos/` headers (and Zone A layers `core/`, `drivers/`, portable `middleware/` must never include RTOS headers).
 - Public headers must include `extern "C"` guards for C++ compatibility.
 
 ### Data Types & Bitwise Operations
@@ -40,19 +40,22 @@ This project adopts **BARR-C:2018** as its sole C17 coding standard, enforced vi
 ## 3. Running Checks Locally
 
 ```bash
-# 1. Auto-format self-written C/H files (app, middleware, core, drivers, bsp, tests)
+# 1. Auto-format self-written C/H files (targets, middleware, core, drivers, bsp, tests)
 python3 tools/check.py format
 
-# 2. Read-only format + layered DAG boundary + clang-tidy gate
+# 2. Fast (<100 ms) layered DAG boundary check
+python3 tools/check.py arch
+
+# 3. Read-only format + layered DAG boundary + parallel clang-tidy gate
 python3 tools/check.py all
 
-# 3. Full CI gate (all checks, -Werror builds for baremetal & FreeRTOS, ctest)
+# 4. Full CI gate (superset of all: checks, -Werror builds for all presets, host runs, ctest)
 python3 tools/check.py ci
 
-# 4. Inspect top-N per-function stack usage from GCC .su files
+# 5. Inspect top-N per-function stack usage from GCC .su files
 python3 tools/check.py stack
 
-# Optional: install git pre-commit hook (checks staged files with clang-format)
+# Optional: install forwarding git pre-commit hook (runs format --staged + arch)
 python3 tools/check.py install-hooks
 ```
 

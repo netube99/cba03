@@ -6,6 +6,7 @@ endif()
 add_library(keel_mcu OBJECT
     ${CMAKE_CURRENT_LIST_DIR}/time.c
     ${CMAKE_CURRENT_LIST_DIR}/osal_port.c
+    ${CMAKE_CURRENT_LIST_DIR}/sim_retention.c
 )
 
 target_include_directories(keel_mcu

@@ -16,6 +16,19 @@ extern "C"
  */
 CORE_NODISCARD keel_err_t cortex_m_systick_init(void);
 
+/**
+ * @brief Stop SysTick and clear any pending SysTick interrupt before Boot -> App jump.
+ */
+void cortex_m_systick_deinit(void);
+
+/**
+ * @brief Audited Boot -> App Cortex-M launch trampoline.
+ *
+ * Masks IRQs, stops SysTick, clears NVIC ICER/ICPR (and MPU/Cache on CM3+), updates
+ * SCB->VTOR, resets CONTROL to privileged MSP, and atomically switches MSP + branches.
+ */
+CORE_NORETURN void cortex_m_jump_to_image(uint32_t vector_addr);
+
 void SysTick_Handler(void);
 void NMI_Handler(void);
 void HardFault_Handler(void);

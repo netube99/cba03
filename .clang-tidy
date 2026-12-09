@@ -27,7 +27,7 @@ Checks: >
   readability-non-const-parameter,
   readability-redundant-control-flow
 
-HeaderFilterRegex: '(^|/)(app|middleware|core|drivers|bsp)/.*'
+HeaderFilterRegex: '(^|/)(targets|middleware|core|drivers|bsp)/.*'
 
 CheckOptions:
   - key: readability-identifier-naming.FunctionCase

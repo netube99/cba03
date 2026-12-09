@@ -1,8 +1,7 @@
-#include "app/app.h"
-#include "app/app_common.h"
 #include "bsp/bsp.h"
 #include "bsp/bsp_motor.h"
 
+#include "core/entry.h"
 #include "core/err.h"
 #include "core/log.h"
 #include "core/osal.h"
@@ -11,6 +10,7 @@
 #include "middleware/can_proto.h"
 #include "middleware/foc_ctrl.h"
 #include "middleware/foc_math.h"
+#include "targets/app/app_common.h"
 
 #define APP_LOOP_PERIOD_MS 10u
 #define APP_SIM_PERIOD_MS 500u
@@ -325,7 +325,7 @@ static void handle_can_rx(void)
     }
 }
 
-int app_run(uint32_t max_cycles)
+int keel_target_run(uint32_t max_cycles)
 {
     keel_err_t err = app_boot_stages_1_to_3();
     if (err != KEEL_OK)
